@@ -134,7 +134,10 @@ export const getLoginV1ResponseMock = (
   ...overrideResponse,
 });
 
-export const getListAccountsV1ResponseMock = (): AccountSummary[] =>
+export const getListAccountsV1ResponseMock = (
+  overrideResponse?: AccountSummary[],
+): AccountSummary[] =>
+  overrideResponse ??
   Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -150,7 +153,10 @@ export const getListAccountsV1ResponseMock = (): AccountSummary[] =>
     requiresReauth: faker.datatype.boolean(),
   }));
 
-export const getGetUsersV1ResponseMock = (): UserDTO[] =>
+export const getGetUsersV1ResponseMock = (
+  overrideResponse?: UserDTO[],
+): UserDTO[] =>
+  overrideResponse ??
   Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -295,7 +301,10 @@ export const getCreateArticleV1ResponseMock = (
   ...overrideResponse,
 });
 
-export const getListArticlesV1ResponseMock = (): ArticleDTO[] =>
+export const getListArticlesV1ResponseMock = (
+  overrideResponse?: ArticleDTO[],
+): ArticleDTO[] =>
+  overrideResponse ??
   Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -416,7 +425,10 @@ export const getReorderTagV1ResponseMock = (
   ...overrideResponse,
 });
 
-export const getListCustomerOptionsV1ResponseMock = (): CustomerOption[] =>
+export const getListCustomerOptionsV1ResponseMock = (
+  overrideResponse?: CustomerOption[],
+): CustomerOption[] =>
+  overrideResponse ??
   Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -645,7 +657,10 @@ export const getGetUserPermissionsV1ResponsePermissionUpdateArticleMock = (
   ...overrideResponse,
 });
 
-export const getGetUserPermissionsV1ResponseMock = (): Permission[] =>
+export const getGetUserPermissionsV1ResponseMock = (
+  overrideResponse?: Permission[],
+): Permission[] =>
+  overrideResponse ??
   Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
@@ -832,7 +847,10 @@ export const getGetRolesV1ResponsePermissionUpdateArticleMock = (
   ...overrideResponse,
 });
 
-export const getGetRolesV1ResponseMock = (): RoleDTO[] =>
+export const getGetRolesV1ResponseMock = (
+  overrideResponse?: RoleDTO[],
+): RoleDTO[] =>
+  overrideResponse ??
   Array.from(
     { length: faker.number.int({ min: 1, max: 10 }) },
     (_, i) => i + 1,
