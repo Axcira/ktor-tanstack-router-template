@@ -74,40 +74,35 @@ export function siblingDocPath(sourcePath: string): string {
   return `${dir}${stem}.md`;
 }
 
-function unquoteGitPath(path: string): string {
-  if (path.startsWith('"') && path.endsWith('"')) {
-    try {
-      return JSON.parse(path) as string;
-    } catch {
-      return path.slice(1, -1);
-    }
-  }
-  return path;
-}
-
+/**
+ * Parse `git diff -z --name-status`. Fields are NUL-separated and paths are
+ * raw, so non-ASCII names stay intact. Git's default quoting is octal, not JSON.
+ */
 export function parseNameStatus(text: string): DiffEntry[] {
+  if (text.length === 0) return [];
+  const fields = text.split("\0");
+  if (fields.at(-1) === "") fields.pop();
   const entries: DiffEntry[] = [];
-  for (const line of text.split("\n")) {
-    if (!line.trim()) continue;
-    const parts = line.split("\t");
-    const raw = parts[0] ?? "";
+  for (let i = 0; i < fields.length; ) {
+    const raw = fields[i] ?? "";
     const code = raw[0] as DiffStatus;
     if (!STATUSES.has(code)) {
-      throw new Error(`unsupported diff status: ${line}`);
+      throw new Error(`unsupported diff status: ${raw}`);
     }
     if (code === "R" || code === "C") {
-      if (parts.length < 3 || !parts[1] || !parts[2]) {
-        throw new Error(`rename or copy is missing paths: ${line}`);
+      const oldPath = fields[i + 1];
+      const path = fields[i + 2];
+      if (!oldPath || !path) {
+        throw new Error(`rename or copy is missing paths: ${raw}`);
       }
-      entries.push({
-        status: code,
-        oldPath: unquoteGitPath(parts[1]),
-        path: unquoteGitPath(parts[2]),
-      });
+      entries.push({ status: code, oldPath, path });
+      i += 3;
       continue;
     }
-    if (!parts[1]) throw new Error(`diff entry is missing a path: ${line}`);
-    entries.push({ status: code, path: unquoteGitPath(parts[1]) });
+    const path = fields[i + 1];
+    if (!path) throw new Error(`diff entry is missing a path: ${raw}`);
+    entries.push({ status: code, path });
+    i += 2;
   }
   return entries;
 }
@@ -161,6 +156,14 @@ export function evaluateSourceDocs(input: EvaluateInput): {
     if (change.status !== "D" && change.status !== "R") continue;
     if (!removed || !isInScopeSource(removed)) continue;
     const doc = siblingDocPath(removed);
+    // `reports.tsx` -> `reports.ts` still belongs to `reports.md`.
+    if (
+      change.status === "R" &&
+      isInScopeSource(change.path) &&
+      siblingDocPath(change.path) === doc
+    ) {
+      continue;
+    }
     if (!input.existsAtHead(doc)) continue;
     findings.push({
       kind: "orphan-doc",
@@ -212,6 +215,11 @@ function workflowEscape(value: string): string {
   return value.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 }
 
+/** `file=` is a command property: `,` and `:` separate properties. Messages are not. */
+function workflowPropertyEscape(value: string): string {
+  return workflowEscape(value).replaceAll(":", "%3A").replaceAll(",", "%2C");
+}
+
 export function renderAnnotations(result: {
   skipped: boolean;
   findings: Finding[];
@@ -221,7 +229,7 @@ export function renderAnnotations(result: {
   }
   return result.findings
     .map((finding) => {
-      const file = workflowEscape(finding.file);
+      const file = workflowPropertyEscape(finding.file);
       const message = workflowEscape(finding.message);
       return `::warning file=${file},title=ソース横ドキュメント::${message}\n`;
     })
@@ -263,7 +271,7 @@ function readNameStatus(options: CliOptions, base: string | undefined): string {
   }
   const diff = spawnSync(
     "git",
-    ["diff", "--name-status", "--find-renames", `${base}...HEAD`],
+    ["diff", "-z", "--name-status", "--find-renames", `${base}...HEAD`],
     { cwd: options.root, encoding: "utf8" },
   );
   if (diff.status !== 0) {

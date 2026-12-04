@@ -138,6 +138,15 @@ describe("evaluateSourceDocs", () => {
     expect(result.findings).toEqual([]);
   });
 
+  test("does not orphan a doc shared by the old and new source names", () => {
+    const oldPath = "frontend/src/routes/reports.tsx";
+    const newPath = "frontend/src/routes/reports.ts";
+    const doc = "frontend/src/routes/reports.md";
+    const result = evaluate([{ status: "R", oldPath, path: newPath }], [newPath, doc]);
+    expect(result.findings.map((finding) => finding.kind)).toEqual(["stale-doc"]);
+    expect(result.findings[0]?.file).toBe(newPath);
+  });
+
   test("warns about the old doc after a rename and not about a missing new doc", () => {
     const moved = "backend/src/main/kotlin/net/axcira/features/articles/StoryService.kt";
     const result = evaluate([{ status: "R", oldPath: service, path: moved }], [serviceDoc]);
@@ -177,23 +186,29 @@ describe("evaluateSourceDocs", () => {
 });
 
 describe("parseNameStatus", () => {
-  test("reads added, modified, deleted, and renamed paths", () => {
+  test("reads NUL-separated ASCII and Japanese paths", () => {
+    const japanese = "frontend/src/routes/日本語.tsx";
+    const moved = "backend/src/main/kotlin/net/axcira/features/articles/StoryService.kt";
     const text = [
-      `M\t${service}`,
-      `A\tfrontend/src/routes/_app/masters.tsx`,
-      `D\t${serviceDoc}`,
-      `R100\t${service}\tbackend/src/main/kotlin/net/axcira/features/articles/StoryService.kt`,
+      "M",
+      service,
+      "A",
+      "frontend/src/routes/_app/masters.tsx",
+      "D",
+      serviceDoc,
+      "R100",
+      service,
+      moved,
+      "M",
+      japanese,
       "",
-    ].join("\n");
+    ].join("\0");
     expect(parseNameStatus(text)).toEqual([
       { status: "M", path: service },
       { status: "A", path: "frontend/src/routes/_app/masters.tsx" },
       { status: "D", path: serviceDoc },
-      {
-        status: "R",
-        oldPath: service,
-        path: "backend/src/main/kotlin/net/axcira/features/articles/StoryService.kt",
-      },
+      { status: "R", oldPath: service, path: moved },
+      { status: "M", path: japanese },
     ]);
   });
 });
@@ -207,7 +222,7 @@ describe("cli", () => {
       });
       writeFileSync(join(root, serviceDoc), "# `ArticleService`\n");
       const diff = join(root, "diff.txt");
-      writeFileSync(diff, `M\t${service}\n`);
+      writeFileSync(diff, `M\0${service}\0`);
       const summary = join(root, "summary.md");
       const chunks: string[] = [];
       const code = run({
@@ -221,6 +236,18 @@ describe("cli", () => {
       expect(output).toContain(serviceDoc);
       expect(readFileSync(summary, "utf8")).toContain("未更新");
       expect(renderAnnotations({ skipped: true, findings: [] })).toContain("::notice");
+      const encoded = renderAnnotations({
+        skipped: false,
+        findings: [
+          {
+            kind: "stale-doc",
+            file: "frontend/src/routes/reports,archived:v1.tsx",
+            message: "対応する reports,archived:v1.md を見てください。",
+          },
+        ],
+      });
+      expect(encoded).toContain("file=frontend/src/routes/reports%2Carchived%3Av1.tsx,title=");
+      expect(encoded).toContain("::対応する reports,archived:v1.md を見てください。");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
@@ -267,6 +294,57 @@ describe("cli", () => {
       expect(skipCode).toBe(0);
       expect(skipped.join("")).not.toContain("::warning");
       expect(skipped.join("")).toContain("スキップ");
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
+
+  test("git diff -z keeps ASCII and Japanese paths and finds their docs", () => {
+    const root = mkdtempSync(join(tmpdir(), "source-docs-git-"));
+    const ascii = "frontend/src/routes/reports.tsx";
+    const asciiDoc = "frontend/src/routes/reports.md";
+    const japanese = "frontend/src/routes/日本語.tsx";
+    const japaneseDoc = "frontend/src/routes/日本語.md";
+    const git = (...args: string[]) => {
+      const result = spawnSync("git", args, { cwd: root, encoding: "utf8" });
+      if (result.status !== 0) {
+        throw new Error(result.stderr || result.stdout);
+      }
+    };
+    try {
+      git("init");
+      git("config", "user.email", "source-docs@example.com");
+      git("config", "user.name", "source-docs");
+      git("config", "core.quotepath", "true");
+      mkdirSync(join(root, "frontend/src/routes"), { recursive: true });
+      writeFileSync(join(root, ascii), "export const reports = true;\n");
+      writeFileSync(join(root, asciiDoc), "# reports\n");
+      writeFileSync(join(root, japanese), "export const page = true;\n");
+      writeFileSync(join(root, japaneseDoc), "# 日本語\n");
+      git("add", ".");
+      git("-c", "commit.gpgsign=false", "commit", "-m", "add pages");
+      const base = spawnSync("git", ["rev-parse", "HEAD"], {
+        cwd: root,
+        encoding: "utf8",
+      }).stdout.trim();
+      writeFileSync(join(root, ascii), "export const reports = false;\n");
+      writeFileSync(join(root, japanese), "export const page = false;\n");
+      git("add", ".");
+      git("-c", "commit.gpgsign=false", "commit", "-m", "edit pages");
+
+      const chunks: string[] = [];
+      const code = run({
+        argv: ["--base", base, "--root", root],
+        env: {},
+        stdout: (chunk) => chunks.push(chunk),
+      });
+      const output = chunks.join("");
+      expect(code).toBe(0);
+      expect(output).toContain(`::warning file=${ascii},title=ソース横ドキュメント::`);
+      expect(output).toContain(asciiDoc);
+      expect(output).toContain(`::warning file=${japanese},title=ソース横ドキュメント::`);
+      expect(output).toContain(japaneseDoc);
+      expect(output).not.toContain("\\346");
     } finally {
       rmSync(root, { recursive: true, force: true });
     }
