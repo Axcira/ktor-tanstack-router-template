@@ -34,7 +34,13 @@ const config = defineConfig({
   plugins: [
     devtools(),
     tailwindcss(),
-    tanstackRouter({ target: "react", autoCodeSplitting: true }),
+    tanstackRouter({
+      target: "react",
+      autoCodeSplitting: true,
+      // Sibling docs (`masters.tsx` -> `masters.md`) are not routes.
+      // Generator only reads code extensions; ignore `.md` explicitly.
+      routeFileIgnorePattern: "\\.md$",
+    }),
     viteReact(),
     versionJsonPlugin(),
   ],

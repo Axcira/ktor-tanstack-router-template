@@ -1,0 +1,45 @@
+name: Source docs
+
+# Separate from CI. Warnings only: a missing sibling doc does not fail the
+# pull request and is not part of the aggregate `CI` job.
+# `pull_request` checks out the merge commit, so sibling files are the result
+# of merging the PR into the base branch.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: source-docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Test the checker
+        run: bun test scripts/source-docs-check.test.ts
+
+      # Label `docs-not-needed` (ドキュメント影響なし) is not defined in the repo.
+      # Create it on GitHub before relying on the skip.
+      - name: Check sibling source docs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SOURCE_DOCS_SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'docs-not-needed') }}
+        run: bun scripts/source-docs-check.ts

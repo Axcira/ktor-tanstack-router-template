@@ -48,6 +48,12 @@ Wire new features in `Application.kt` (`provide<XService>()` in `dependencies`) 
 - Without a built SPA on disk, `/` serves Scalar and `/openapi.json`. With a SPA present (`/app/static` or `./static`), `/` serves the SPA and disables Scalar.
 - Production container images (`Dockerfile`, `Dockerfile.source` runtime stage) use `gcr.io/distroless/java25-debian13:nonroot` (no shell, no OS package manager). Argon2 uses JNA with `linux-x86-64/libargon2.so` bundled in `argon2-jvm` — no `libargon2` apt package. For an interactive shell when debugging a container, swap the runtime base to `gcr.io/distroless/java25-debian13:debug` (same layout under `/app`).
 
+## ソース横のドキュメント
+
+バックエンドのサービス（`backend/src/main/kotlin/**/*Service.kt`）と、TanStack Router がルートとして読む `frontend/src/routes` のファイルには、同じディレクトリに拡張子だけ `.md` にした日本語の説明を置く（`ArticleService.kt` → `ArticleService.md`、`$articleId.index.tsx` → `$articleId.index.md`）。対象を変えたら、対応する `.md` を同じ PR で更新する。まだ `.md` がないファイルは対象外。書き方は [`.agents/skills/source-docs/SKILL.md`](.agents/skills/source-docs/SKILL.md)。
+
+`.md` があるのに同じ PR で更新していない、またはソースを削除・移動したあとに `.md` だけ残っていると、`.github/workflows/source-docs.yml` が警告アノテーションとジョブサマリを出す。失敗にはしない。ドキュメントに影響がない変更は PR ラベル `docs-not-needed` を付けるとスキップする（`labeled` / `unlabeled` で再実行される）。
+
 ## Verify
 
 Check the surface you changed:

@@ -29,6 +29,8 @@
     "backend:format": "cd backend && ./gradlew ktlintFormat",
     "generate:openapi": "cd backend && ./gradlew generateOpenApiJson",
     "generate:client": "cd backend && ./gradlew generateClient",
-    "orval:watch": "bun run --cwd frontend orval:watch"
+    "orval:watch": "bun run --cwd frontend orval:watch",
+    "source-docs:check": "bun scripts/source-docs-check.ts",
+    "source-docs:test": "bun test scripts/source-docs-check.test.ts"
   }
 }
