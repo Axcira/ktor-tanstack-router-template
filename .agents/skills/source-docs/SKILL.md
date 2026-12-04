@@ -18,13 +18,14 @@ description: バックエンドの *Service.kt とフロントの TanStack Route
 
 バックエンドのサービスは `features/<name>/` 直下の `*Service.kt` である（`service` パッケージはない）。`TagMasterService.kt` も含む。`src/test` や `*Service.kt` 以外（ルーティング、DTO、テーブル、`Authentication.kt` など）は対象外。
 
-フロントの対象は、TanStack Router がルートとして読むファイルだけ。
+フロントの対象は、TanStack Router が画面として読むファイルだけ。
 
-- 含める: `index.tsx`、`$param.index.tsx`、`$param.edit.tsx`、パスレスレイアウト（`_app.tsx`、`articles.tsx`）、`__root.tsx`
+- 含める: `index.tsx`、`$param.index.tsx`、`$param.edit.tsx`、パス付きレイアウト（`articles.tsx`、`masters.tsx`）。`_app/dashboard.tsx` のように、パスレスディレクトリの中にある画面も含める
+- 除外: `__root.tsx` と、ファイル名が `_` で始まるパスレスレイアウト（`_app.tsx`、`settings/_panel.tsx`）。ディレクトリ名が `_` でも、その中の画面ファイルは対象
 - 除外: `*.test.ts` / `*.test.tsx` / `*.spec.ts` / `*.spec.tsx`
 - 除外: `-` で始まるファイルとディレクトリ（`-components/` はルートではない）
 
-見出しのパスはブラウザの URL。動的セグメントは `:articleId` と書く。ファイル名の `$articleId` とは別。パスレスの `_app` は URL に出ない。レイアウトの `.md` には、そのファイルが担当する URL と、パスが増えないことを本文に書く。
+見出しのパスはブラウザの URL。動的セグメントは `:articleId` と書く。ファイル名の `$articleId` とは別。`_app` は URL に出ない。
 
 遷移先のリンクは URL ではなく、ドキュメントファイルへの相対パス。`frontend/src/routes/_app/masters/customers.md` から記事詳細へは `../articles/$articleId.index.md`。
 
@@ -110,6 +111,8 @@ description: バックエンドの *Service.kt とフロントの TanStack Route
 `.github/workflows/source-docs.yml` が `pull_request` の `opened` / `synchronize` / `reopened` / `labeled` / `unlabeled` で動く。既存の `CI` ワークフローとは別で、成否には影響しない。
 
 `scripts/source-docs-check.ts` は、変更された対象ソースに隣の `.md` があるのに、その `.md` が同じ PR で変わっていなければ `::warning` とジョブサマリを出す。`.md` がないソースは無視する。削除・移動で `.md` だけ残ったら、残ったファイルに警告を出す。終了コードは 0。ラベル `docs-not-needed` がある PR は警告を出さずスキップする。
+
+このテンプレートをコピーした先ではラベルは引き継がれない。ワークフローは `docs-not-needed`（説明: ドキュメント影響なし）が無ければ作る。権限は `contents: read` と、ラベル作成のための `issues: write`。フォークの PR ではトークンが読み取り専用なので、作成に失敗しても notice を出してジョブは失敗させない。ドキュメント検査自体はこれまでどおり警告だけである。
 
 ローカルでは `bun run source-docs:check`。判定のテストは `bun run source-docs:test`。
 

@@ -50,9 +50,9 @@ Wire new features in `Application.kt` (`provide<XService>()` in `dependencies`) 
 
 ## ソース横のドキュメント
 
-バックエンドのサービス（`backend/src/main/kotlin/**/*Service.kt`）と、TanStack Router がルートとして読む `frontend/src/routes` のファイルには、同じディレクトリに拡張子だけ `.md` にした日本語の説明を置く（`ArticleService.kt` → `ArticleService.md`、`$articleId.index.tsx` → `$articleId.index.md`）。対象を変えたら、対応する `.md` を同じ PR で更新する。まだ `.md` がないファイルは対象外。書き方は [`.agents/skills/source-docs/SKILL.md`](.agents/skills/source-docs/SKILL.md)。
+バックエンドのサービス（`backend/src/main/kotlin/**/*Service.kt`）と、TanStack Router の画面ルート（`frontend/src/routes`。`__root.tsx` とファイル名が `_` で始まるパスレスレイアウトは除く。`_app/dashboard.tsx` のような画面は含む）には、同じディレクトリに拡張子だけ `.md` にした日本語の説明を置く（`ArticleService.kt` → `ArticleService.md`、`$articleId.index.tsx` → `$articleId.index.md`）。対象を変えたら、対応する `.md` を同じ PR で更新する。まだ `.md` がないファイルは対象外。書き方は [`.agents/skills/source-docs/SKILL.md`](.agents/skills/source-docs/SKILL.md)。
 
-`.md` があるのに同じ PR で更新していない、またはソースを削除・移動したあとに `.md` だけ残っていると、`.github/workflows/source-docs.yml` が警告アノテーションとジョブサマリを出す。失敗にはしない。ドキュメントに影響がない変更は PR ラベル `docs-not-needed` を付けるとスキップする（`labeled` / `unlabeled` で再実行される）。
+`.md` があるのに同じ PR で更新していない、またはソースを削除・移動したあとに `.md` だけ残っていると、`.github/workflows/source-docs.yml` が警告アノテーションとジョブサマリを出す。失敗にはしない。ドキュメントに影響がない変更は PR ラベル `docs-not-needed` を付けるとスキップする（`labeled` / `unlabeled` で再実行される）。ラベルが無いリポジトリでは同じワークフローが作成する（説明: ドキュメント影響なし）。フォークの PR ではトークンが読み取り専用のため、作成に失敗してもジョブは失敗させない。
 
 ## Verify
 

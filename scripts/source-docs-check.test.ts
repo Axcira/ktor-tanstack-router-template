@@ -34,9 +34,15 @@ describe("scope", () => {
       isInScopeSource("backend/src/main/kotlin/net/axcira/features/masters/tags/TagMasterService.kt"),
     ).toBe(true);
     expect(isInScopeSource(route)).toBe(true);
-    expect(isInScopeSource("frontend/src/routes/_app.tsx")).toBe(true);
-    expect(isInScopeSource("frontend/src/routes/__root.tsx")).toBe(true);
+    expect(isInScopeSource("frontend/src/routes/login.tsx")).toBe(true);
     expect(isInScopeSource("frontend/src/routes/_app/masters.tsx")).toBe(true);
+    expect(isInScopeSource("frontend/src/routes/_app/articles.tsx")).toBe(true);
+  });
+
+  test("root and pathless layout files are out of scope", () => {
+    expect(isInScopeSource("frontend/src/routes/__root.tsx")).toBe(false);
+    expect(isInScopeSource("frontend/src/routes/_app.tsx")).toBe(false);
+    expect(isInScopeSource("frontend/src/routes/settings/_panel.tsx")).toBe(false);
   });
 
   test("tests, colocated components, and non-services are out of scope", () => {
@@ -79,6 +85,22 @@ describe("evaluateSourceDocs", () => {
 
   test("ignores sources that do not have a sibling doc yet", () => {
     const result = evaluate([{ status: "M", path: service }], [service]);
+    expect(result.findings).toEqual([]);
+  });
+
+  test("ignores a root or pathless layout even when its sibling doc exists", () => {
+    const result = evaluate(
+      [
+        { status: "M", path: "frontend/src/routes/__root.tsx" },
+        { status: "M", path: "frontend/src/routes/_app.tsx" },
+      ],
+      [
+        "frontend/src/routes/__root.tsx",
+        "frontend/src/routes/__root.md",
+        "frontend/src/routes/_app.tsx",
+        "frontend/src/routes/_app.md",
+      ],
+    );
     expect(result.findings).toEqual([]);
   });
 

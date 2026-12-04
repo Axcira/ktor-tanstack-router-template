@@ -4,7 +4,8 @@
  *
  * Scope matches `.agents/skills/source-docs/SKILL.md`:
  * - Kotlin files named `*Service.kt` under `backend/src/main/kotlin`
- * - TanStack route files under `frontend/src/routes` (not tests, not `-` dirs)
+ * - TanStack page routes under `frontend/src/routes` (not tests, not `-` dirs,
+ *   not `__root` or a pathless layout whose filename starts with `_`)
  *
  * File-level only. `refineFindings` is the seam for a later symbol check
  * (Kotlin public functions, route module handlers) so unchanged symbols can
@@ -45,10 +46,18 @@ export function isFrontendRoute(path: string): boolean {
   if (!path.startsWith(prefix)) return false;
   if (!/\.(tsx|ts)$/.test(path)) return false;
   if (/\.(test|spec)\.(tsx|ts)$/.test(path)) return false;
-  const rest = path.slice(prefix.length);
-  return rest.split("/").every((segment) => {
-    return segment.length > 0 && !segment.startsWith("-") && !segment.startsWith(".");
-  });
+  const segments = path.slice(prefix.length).split("/");
+  if (
+    segments.some((segment) => {
+      return segment.length === 0 || segment.startsWith("-") || segment.startsWith(".");
+    })
+  ) {
+    return false;
+  }
+  // `__root.tsx` and pathless layouts (`_app.tsx`). A page under `_app/`
+  // stays in scope: only the route file's own name starts with `_`.
+  const file = segments[segments.length - 1] ?? "";
+  return !file.startsWith("_");
 }
 
 export function isInScopeSource(path: string): boolean {
