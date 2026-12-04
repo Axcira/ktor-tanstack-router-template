@@ -50,7 +50,12 @@ jobs:
             echo "::notice title=ソース横ドキュメント::フォークの PR ではトークンが読み取り専用のため、ラベル docs-not-needed を作成できません。"
             exit 0
           fi
-          if gh label view docs-not-needed --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          # `gh label` has list, not view. Match the name exactly.
+          label_exists() {
+            gh label list --repo "$GITHUB_REPOSITORY" --limit 1000 --json name \
+              --jq 'any(.[]; .name == "docs-not-needed")' | grep -qx true
+          }
+          if label_exists; then
             echo "label docs-not-needed already exists"
             exit 0
           fi
@@ -61,7 +66,7 @@ jobs:
             echo "created label docs-not-needed"
             exit 0
           fi
-          if gh label view docs-not-needed --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+          if label_exists; then
             echo "label docs-not-needed already exists"
             exit 0
           fi
