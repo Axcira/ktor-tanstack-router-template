@@ -30,8 +30,6 @@ description: バックエンドの *Service.kt とフロントエンドの TanSt
 
 遷移先のリンクは URL ではなく、ドキュメントファイルへの相対パス。`frontend/src/routes/_app/masters/customers.md` から記事詳細へは `../articles/$articleId.index.md`。
 
-`.md` がまだないソースは未整備として扱う。今回の変更のために新規作成は求めない。既にある `.md` を、対応するソースと一緒に更新する。
-
 `frontend/src/routes` の `.md` はルートではない。`frontend/vite.config.ts` の `routeFileIgnorePattern` と `frontend/biome.json` の除外で、ルート生成と Biome の対象外にしてある。ドキュメントを足しても `routeTree.gen.ts` は変えない。
 
 ## 書くこと・書かないこと
