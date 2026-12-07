@@ -1,0 +1,80 @@
+name: Source docs
+
+# Separate from CI. Warnings only: a missing sibling doc does not fail the
+# pull request and is not part of the aggregate `CI` job.
+# `pull_request` checks out the merge commit, so sibling files are the result
+# of merging the PR into the base branch.
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, unlabeled]
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: source-docs-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    name: source-docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version-file: package.json
+
+      - name: Test the checker
+        run: bun test scripts/source-docs-check.test.ts
+
+      # Templates do not carry labels into a new repo. Fork PRs get a
+      # read-only token, so a failed create must not fail this job.
+      - name: Ensure docs-not-needed label
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+        run: |
+          set -euo pipefail
+          if [ "$HEAD_REPO" != "$GITHUB_REPOSITORY" ]; then
+            echo "::notice title=ソース横ドキュメント::フォークの PR ではトークンが読み取り専用のため、ラベル docs-not-needed を作成できません。"
+            exit 0
+          fi
+          # `gh label` has list, not view. Match the name exactly.
+          label_exists() {
+            gh label list --repo "$GITHUB_REPOSITORY" --limit 1000 --json name \
+              --jq 'any(.[]; .name == "docs-not-needed")' | grep -qx true
+          }
+          if label_exists; then
+            echo "label docs-not-needed already exists"
+            exit 0
+          fi
+          if gh label create docs-not-needed \
+            --repo "$GITHUB_REPOSITORY" \
+            --description "ドキュメント影響なし" \
+            --color C5DEF5; then
+            echo "created label docs-not-needed"
+            exit 0
+          fi
+          if label_exists; then
+            echo "label docs-not-needed already exists"
+            exit 0
+          fi
+          echo "::notice title=ソース横ドキュメント::ラベル docs-not-needed を作成できませんでした。"
+          exit 1
+
+      - name: Check sibling source docs
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          SOURCE_DOCS_SKIP: ${{ contains(github.event.pull_request.labels.*.name, 'docs-not-needed') }}
+        run: bun scripts/source-docs-check.ts
