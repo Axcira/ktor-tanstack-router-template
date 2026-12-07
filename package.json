@@ -6,7 +6,7 @@
     "frontend"
   ],
   "devDependencies": {
-    "concurrently": "10.0.7",
+    "concurrently": "10.1.0",
     "lefthook": "2.2.4",
     "@types/node": "26.6.11"
   },
