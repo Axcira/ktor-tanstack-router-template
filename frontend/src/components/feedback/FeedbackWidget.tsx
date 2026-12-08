@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/popover";
 import { Textarea } from "@/components/ui/textarea";
 import { compressImage, MAX_IMAGES } from "./compressImage";
-import { pageLabel, readPageContext } from "./context";
+import { readPageContext } from "./context";
 import { readFeedbackDraft, writeFeedbackDraft } from "./draft";
 import { feedbackErrorText } from "./feedbackError";
 
@@ -38,13 +38,8 @@ export default function FeedbackWidget() {
   const [compressing, setCompressing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [confirmation, setConfirmation] = useState(false);
-  const [context, setContext] = useState(readPageContext);
 
   attachmentsRef.current = attachments;
-
-  useEffect(() => {
-    if (open) setContext(readPageContext());
-  }, [open]);
 
   useEffect(() => {
     if (!confirmation) return;
