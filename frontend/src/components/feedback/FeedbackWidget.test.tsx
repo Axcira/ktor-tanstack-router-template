@@ -7,24 +7,6 @@ import { renderWithProviders } from "@/test/render";
 import { FEEDBACK_DRAFT_KEY } from "./draft";
 import FeedbackWidget from "./FeedbackWidget";
 
-function metadataFrom(body: string): {
-  text: string;
-  pageUrl: string;
-  viewport: { width: number; height: number };
-  scroll: { x: number; y: number };
-  userAgent: string;
-} {
-  const marker = body.indexOf('name="metadata"');
-  const start = body.indexOf("{", marker);
-  let depth = 0;
-  for (let index = start; index < body.length; index++) {
-    if (body[index] === "{") depth += 1;
-    if (body[index] === "}") depth -= 1;
-    if (depth === 0) return JSON.parse(body.slice(start, index + 1));
-  }
-  throw new Error("metadata JSON was not in the request");
-}
-
 vi.mock("./compressImage", async () => {
   const actual =
     await vi.importActual<typeof import("./compressImage")>("./compressImage");
@@ -56,45 +38,65 @@ describe("FeedbackWidget", () => {
   });
 
   it("sends text and images, then clears the draft and confirms", async () => {
-    const bodies: string[] = [];
     server.use(
-      http.post("*/api/v1/feedback", async ({ request }) => {
-        // Read text, not formData. formData() on this multipart body does not
-        // settle in CI, so the confirmation never appears.
-        bodies.push(await request.text());
-        return new HttpResponse(null, { status: 204 });
-      }),
+      http.post(
+        "*/api/v1/feedback",
+        () => new HttpResponse(null, { status: 204 }),
+      ),
     );
-    const user = userEvent.setup();
-    renderWithProviders(<FeedbackWidget />);
-    await user.click(screen.getByRole("button", { name: "気になる点をメモ" }));
-    await user.type(await screen.findByRole("textbox"), "タイトルが切れます");
+    // Reading the multipart body inside the MSW handler never settles in CI.
+    // The FormData is still on the fetch call customFetch makes.
+    const fetchSpy = vi.spyOn(globalThis, "fetch");
+    try {
+      const user = userEvent.setup();
+      renderWithProviders(<FeedbackWidget />);
+      await user.click(
+        screen.getByRole("button", { name: "気になる点をメモ" }),
+      );
+      await user.type(await screen.findByRole("textbox"), "タイトルが切れます");
 
-    const input = document.querySelector(
-      'input[type="file"]',
-    ) as HTMLInputElement;
-    const image = new File([new Uint8Array([1, 2, 3])], "shot.png", {
-      type: "image/png",
-    });
-    await user.upload(input, image);
-    await screen.findByRole("img", { name: "添付画像 1" });
-    await user.click(screen.getByRole("button", { name: "送信" }));
+      const input = document.querySelector(
+        'input[type="file"]',
+      ) as HTMLInputElement;
+      const image = new File([new Uint8Array([1, 2, 3])], "shot.png", {
+        type: "image/png",
+      });
+      await user.upload(input, image);
+      await screen.findByRole("img", { name: "添付画像 1" });
+      await user.click(screen.getByRole("button", { name: "送信" }));
 
-    await screen.findByRole("status");
-    expect(screen.getByRole("status")).toHaveTextContent(
-      "送信しました。ありがとうございます！",
-    );
-    expect(localStorage.getItem(FEEDBACK_DRAFT_KEY)).toBeNull();
-    expect(bodies).toHaveLength(1);
-    const metadata = metadataFrom(bodies[0]);
-    expect(metadata.text).toBe("タイトルが切れます");
-    expect(metadata.pageUrl).toContain("http");
-    expect(metadata.viewport.width).toEqual(expect.any(Number));
-    expect(metadata.scroll).toEqual(
-      expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
-    );
-    expect(typeof metadata.userAgent).toBe("string");
-    expect(bodies[0]).toContain('name="images"');
+      await screen.findByRole("status");
+      expect(screen.getByRole("status")).toHaveTextContent(
+        "送信しました。ありがとうございます！",
+      );
+      expect(localStorage.getItem(FEEDBACK_DRAFT_KEY)).toBeNull();
+
+      const feedbackCall = fetchSpy.mock.calls.find(([input, init]) => {
+        const url = input instanceof Request ? input.url : String(input);
+        const method = (
+          init?.method ?? (input instanceof Request ? input.method : "GET")
+        ).toUpperCase();
+        return url.includes("/api/v1/feedback") && method === "POST";
+      });
+      expect(feedbackCall).toBeDefined();
+      const sent = feedbackCall?.[1]?.body;
+      expect(sent).toBeInstanceOf(FormData);
+      const form = sent as FormData;
+      const metadata = JSON.parse(String(form.get("metadata")));
+      expect(metadata.text).toBe("タイトルが切れます");
+      expect(metadata.pageUrl).toContain("http");
+      expect(metadata.viewport.width).toEqual(expect.any(Number));
+      expect(metadata.scroll).toEqual(
+        expect.objectContaining({
+          x: expect.any(Number),
+          y: expect.any(Number),
+        }),
+      );
+      expect(typeof metadata.userAgent).toBe("string");
+      expect(form.getAll("images")).toHaveLength(1);
+    } finally {
+      fetchSpy.mockRestore();
+    }
   });
 
   it("disables the memo while a send is in flight", async () => {
