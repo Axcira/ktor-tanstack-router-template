@@ -30,6 +30,14 @@ describe("readPageContext", () => {
       value: 12,
       configurable: true,
     });
+    Object.defineProperty(scroller, "scrollHeight", {
+      value: 2000,
+      configurable: true,
+    });
+    Object.defineProperty(scroller, "clientHeight", {
+      value: 800,
+      configurable: true,
+    });
     Object.defineProperty(window, "innerWidth", {
       value: 1440,
       configurable: true,
@@ -45,6 +53,32 @@ describe("readPageContext", () => {
     expect(context.scroll).toEqual({ x: 12, y: 240 });
     expect(context.userAgent.length).toBeGreaterThan(0);
     expect(pageLabel(context.pageUrl).startsWith("/")).toBe(true);
+    document.body.innerHTML = "";
+  });
+
+  it("uses the window when the app scroller is not scrolling", () => {
+    document.body.innerHTML = '<div data-app-scroll id="scroller"></div>';
+    const scroller = document.getElementById("scroller");
+    if (!(scroller instanceof HTMLElement)) throw new Error("missing scroller");
+    Object.defineProperty(scroller, "scrollTop", {
+      value: 0,
+      configurable: true,
+    });
+    Object.defineProperty(scroller, "scrollHeight", {
+      value: 800,
+      configurable: true,
+    });
+    Object.defineProperty(scroller, "clientHeight", {
+      value: 800,
+      configurable: true,
+    });
+    Object.defineProperty(window, "scrollY", {
+      value: 480,
+      configurable: true,
+    });
+    Object.defineProperty(window, "scrollX", { value: 0, configurable: true });
+
+    expect(readPageContext().scroll.y).toBe(480);
     document.body.innerHTML = "";
   });
 });

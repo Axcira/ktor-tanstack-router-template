@@ -2,13 +2,15 @@ import type { FeedbackMetadata } from "@/api/generated/schemas/feedbackMetadata"
 
 export type FeedbackPageContext = Omit<FeedbackMetadata, "text">;
 
-/** Page facts attached to a submission. Scroll prefers the app's main scroller. */
+/** Page facts attached to a submission. Scroll uses the app scroller only when that element is actually scrolling. */
 export function readPageContext(): FeedbackPageContext {
   const scrollEl = document.querySelector("[data-app-scroll]");
-  const x =
-    scrollEl instanceof HTMLElement ? scrollEl.scrollLeft : window.scrollX;
-  const y =
-    scrollEl instanceof HTMLElement ? scrollEl.scrollTop : window.scrollY;
+  const scrolling =
+    scrollEl instanceof HTMLElement &&
+    (scrollEl.scrollHeight > scrollEl.clientHeight ||
+      scrollEl.scrollWidth > scrollEl.clientWidth);
+  const x = scrolling ? scrollEl.scrollLeft : window.scrollX;
+  const y = scrolling ? scrollEl.scrollTop : window.scrollY;
   return {
     pageUrl: window.location.href,
     viewport: {

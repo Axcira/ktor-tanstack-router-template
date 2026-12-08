@@ -28,9 +28,9 @@ import net.axcira.features.feedback.FeedbackMetadata
 import net.axcira.features.feedback.FeedbackService
 import net.axcira.features.feedback.FeedbackSubmitResult
 import net.axcira.features.feedback.IncomingImage
+import net.axcira.features.feedback.clientAddress
+import net.axcira.features.feedback.configuredTrustedProxies
 import net.axcira.plugins.ValidationErrorBody
-
-private const val CLIENT_KEY_MAX = 128
 
 @OptIn(ExperimentalKtorApi::class)
 fun Application.feedback() {
@@ -61,22 +61,30 @@ fun Application.feedback() {
          * Response: 502 application/json [FeedbackErrorResponse] The webhook did not accept the submission
          */
         post {
-            if (!feedbackService.status().enabled) {
-                call.respond(
-                    HttpStatusCode.NotFound,
-                    FeedbackErrorResponse("フィードバックは利用できません。"),
-                )
-                return@post
-            }
-            val submission = readSubmission(call)
-            when (
-                val result =
-                    feedbackService.submit(
-                        metadataJsonText = submission.metadata,
-                        images = submission.images,
-                        clientKey = clientKey(call),
-                    )
-            ) {
+            val reserved = feedbackService.reserve(clientKey(call))
+            val submission = if (reserved == null) readSubmission(call) else null
+            val result =
+                when {
+                    reserved != null -> {
+                        reserved
+                    }
+
+                    submission == null -> {
+                        FeedbackSubmitResult.Invalid(listOf("メモの情報がありません"))
+                    }
+
+                    submission.metadataTooLarge -> {
+                        FeedbackSubmitResult.Invalid(listOf("メモの情報が大きすぎます"))
+                    }
+
+                    else -> {
+                        feedbackService.submit(
+                            metadataJsonText = submission.metadata,
+                            images = submission.images,
+                        )
+                    }
+                }
+            when (result) {
                 FeedbackSubmitResult.Accepted -> {
                     call.respond(HttpStatusCode.NoContent)
                 }
@@ -140,53 +148,80 @@ fun Application.feedback() {
 private data class Submission(
     val metadata: String?,
     val images: List<IncomingImage>,
+    val metadataTooLarge: Boolean,
 )
 
 private suspend fun readSubmission(call: ApplicationCall): Submission {
-    val multipart =
-        try {
-            call.receiveMultipart()
-        } catch (e: CancellationException) {
-            throw e
-        } catch (_: Exception) {
-            return Submission(metadata = null, images = emptyList())
-        }
+    try {
+        // One limit covers every part. Ktor applies it to files as well as fields,
+        // so it stays at the total image budget. Metadata above 32KiB is rejected
+        // after this, without keeping a truncated prefix.
+        val multipart = call.receiveMultipart(formFieldLimit = FeedbackLimits.TOTAL_IMAGE_BYTES.toLong())
+        var metadata: String? = null
+        var duplicateMetadata = false
+        var metadataTooLarge = false
+        val images = mutableListOf<IncomingImage>()
+        multipart.forEachPart { part ->
+            try {
+                when (part.name) {
+                    "metadata" -> {
+                        if (metadata != null || metadataTooLarge) {
+                            duplicateMetadata = true
+                        } else {
+                            when (val text = metadataText(part)) {
+                                MetadataText.Missing -> Unit
+                                MetadataText.TooLarge -> metadataTooLarge = true
+                                is MetadataText.Value -> metadata = text.text
+                            }
+                        }
+                    }
 
-    var metadata: String? = null
-    var duplicateMetadata = false
-    val images = mutableListOf<IncomingImage>()
-    multipart.forEachPart { part ->
-        try {
-            when (part.name) {
-                "metadata" -> {
-                    if (metadata != null) {
-                        duplicateMetadata = true
-                    } else {
-                        metadata = metadataText(part)
+                    "images" -> {
+                        // Keep one past the limit so validation can reject the count
+                        // without buffering every extra part.
+                        if (images.size <= FeedbackLimits.IMAGES) {
+                            images += imagePart(part)
+                        }
                     }
                 }
-
-                "images" -> {
-                    // Keep one past the limit so validation can reject the count
-                    // without buffering every extra part.
-                    if (images.size <= FeedbackLimits.IMAGES) {
-                        images += imagePart(part)
-                    }
-                }
+            } finally {
+                part.release()
             }
-        } finally {
-            part.release()
         }
+        if (duplicateMetadata) metadata = ""
+        return Submission(metadata, images, metadataTooLarge)
+    } catch (e: CancellationException) {
+        throw e
+    } catch (_: Exception) {
+        return Submission(metadata = null, images = emptyList(), metadataTooLarge = false)
     }
-    if (duplicateMetadata) metadata = ""
-    return Submission(metadata, images)
 }
 
-private suspend fun metadataText(part: PartData): String? =
+private sealed interface MetadataText {
+    data class Value(
+        val text: String,
+    ) : MetadataText
+
+    data object Missing : MetadataText
+
+    data object TooLarge : MetadataText
+}
+
+private suspend fun metadataText(part: PartData): MetadataText =
     when (part) {
-        is PartData.FormItem -> part.value.take(FeedbackLimits.METADATA_BYTES)
-        is PartData.FileItem -> readCapped(part, FeedbackLimits.METADATA_BYTES)?.toString(Charsets.UTF_8)
-        else -> null
+        is PartData.FormItem -> {
+            val bytes = part.value.encodeToByteArray()
+            if (bytes.size > FeedbackLimits.METADATA_BYTES) MetadataText.TooLarge else MetadataText.Value(part.value)
+        }
+
+        is PartData.FileItem -> {
+            val bytes = readCapped(part, FeedbackLimits.METADATA_BYTES) ?: return MetadataText.TooLarge
+            MetadataText.Value(bytes.toString(Charsets.UTF_8))
+        }
+
+        else -> {
+            MetadataText.Missing
+        }
     }
 
 private suspend fun imagePart(part: PartData): IncomingImage {
@@ -205,14 +240,13 @@ private suspend fun readCapped(
     return bytes
 }
 
-/** First X-Forwarded-For hop, otherwise the socket address. The route is what overwrites the header. */
-private fun clientKey(call: ApplicationCall): String {
-    val forwarded =
-        call.request.headers["X-Forwarded-For"]
-            ?.split(',')
-            ?.firstOrNull()
-            ?.trim()
-            .orEmpty()
-    val address = forwarded.ifEmpty { call.request.local.remoteHost }
-    return address.take(CLIENT_KEY_MAX).ifEmpty { "unknown" }
-}
+/**
+ * Reads X-Forwarded-For. Does not overwrite it.
+ * The hop counts only when the socket peer is listed in FEEDBACK_TRUSTED_PROXIES.
+ */
+private fun clientKey(call: ApplicationCall): String =
+    clientAddress(
+        remoteHost = call.request.local.remoteHost,
+        forwardedFor = call.request.headers[HttpHeaders.XForwardedFor],
+        trustedPeers = configuredTrustedProxies(),
+    )

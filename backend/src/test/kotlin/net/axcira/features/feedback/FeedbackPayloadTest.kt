@@ -29,6 +29,27 @@ class FeedbackPayloadTest {
             "http://127.0.0.1:9/hook",
             resolveWebhookUrl(property = "http://127.0.0.1:9/hook", env = "https://discord.com/api/webhooks/a/b"),
         )
+        assertNull(resolveWebhookUrl(property = "https://discord.com:99999/api/webhooks/a/b", env = null))
+        assertNull(resolveWebhookUrl(property = "https://discord.com:0/api/webhooks/a/b", env = null))
+    }
+
+    @Test
+    fun `forwarded address counts only for a trusted peer`() {
+        val trusted = setOf("10.0.0.8")
+        assertEquals(
+            "203.0.113.10",
+            clientAddress("10.0.0.8", "203.0.113.10, 10.0.0.1", trusted),
+        )
+        assertEquals(
+            "10.0.0.8",
+            clientAddress("10.0.0.8", "203.0.113.10", emptySet()),
+        )
+        assertEquals(
+            "203.0.113.10",
+            clientAddress("10.0.0.8", "203.0.113.10", resolveTrustedProxies("10.0.0.8, 10.0.0.9", "203.0.113.1")),
+        )
+        assertEquals(emptySet(), resolveTrustedProxies("", "10.0.0.8"))
+        assertEquals("unknown", clientAddress("  ", null, emptySet()))
     }
 
     @Test
@@ -144,6 +165,19 @@ class FeedbackPayloadTest {
         assertTrue(limiter.tryAcquire("203.0.113.11"))
         now += 60_001
         assertTrue(limiter.tryAcquire("203.0.113.10"))
+    }
+
+    @Test
+    fun `a full address table keeps existing limits and drops new addresses`() {
+        var now = 1_000L
+        val limiter = FeedbackRateLimiter(limit = { 1 }, windowMillis = 60_000, now = { now }, maxKeys = 2)
+        assertTrue(limiter.tryAcquire("a"))
+        assertTrue(limiter.tryAcquire("b"))
+        assertFalse(limiter.tryAcquire("a"))
+        assertFalse(limiter.tryAcquire("c"))
+        now += 60_001
+        assertTrue(limiter.tryAcquire("c"))
+        assertTrue(limiter.tryAcquire("a"))
     }
 
     private fun sampleMetadata(userAgent: String) =

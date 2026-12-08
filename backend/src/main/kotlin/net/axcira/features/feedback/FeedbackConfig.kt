@@ -14,9 +14,19 @@ internal const val RATE_PROPERTY = "axcira.feedback.rateLimitPerMinute"
 internal const val WEBHOOK_ENV = "FEEDBACK_DISCORD_WEBHOOK"
 internal const val RATE_ENV = "FEEDBACK_RATE_LIMIT_PER_MINUTE"
 
+/** Test override for [TRUSTED_PROXIES_ENV]. Same presence rule as [WEBHOOK_PROPERTY]. */
+internal const val TRUSTED_PROXIES_PROPERTY = "axcira.feedback.trustedProxies"
+
+internal const val TRUSTED_PROXIES_ENV = "FEEDBACK_TRUSTED_PROXIES"
+
+private const val CLIENT_KEY_MAX = 128
+
 internal fun configuredWebhookUrl(): String? = resolveWebhookUrl(System.getProperty(WEBHOOK_PROPERTY), System.getenv(WEBHOOK_ENV))
 
 internal fun configuredRateLimitPerMinute(): Int = resolveRateLimitPerMinute(System.getProperty(RATE_PROPERTY), System.getenv(RATE_ENV))
+
+internal fun configuredTrustedProxies(): Set<String> =
+    resolveTrustedProxies(System.getProperty(TRUSTED_PROXIES_PROPERTY), System.getenv(TRUSTED_PROXIES_ENV))
 
 /**
  * Blank, missing, and non-http(s) values are disabled.
@@ -47,5 +57,46 @@ internal fun normalizeWebhook(raw: String?): String? {
     val scheme = uri.scheme?.lowercase()
     if (scheme != "http" && scheme != "https") return null
     if (uri.host.isNullOrBlank()) return null
+    // -1 means the URL omitted the port. An explicit port outside 1..65535 is disabled.
+    if (uri.port != -1 && uri.port !in 1..65535) return null
     return trimmed
+}
+
+/** Comma-separated peer addresses. A set property wins, including when it is blank. */
+internal fun resolveTrustedProxies(
+    property: String?,
+    env: String?,
+): Set<String> {
+    val raw = if (property != null) property else env
+    return raw
+        .orEmpty()
+        .split(',')
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+        .toSet()
+}
+
+/**
+ * Rate-limit bucket. The first [forwardedFor] hop is used only when [remoteHost]
+ * is one of [trustedPeers]. Otherwise the socket address is used, so a client
+ * cannot pick a fresh bucket by sending its own X-Forwarded-For.
+ */
+internal fun clientAddress(
+    remoteHost: String,
+    forwardedFor: String?,
+    trustedPeers: Set<String>,
+): String {
+    val peer = remoteHost.trim()
+    val forwarded =
+        if (peer.isNotEmpty() && peer in trustedPeers) {
+            forwardedFor
+                ?.split(',')
+                ?.firstOrNull()
+                ?.trim()
+                .orEmpty()
+        } else {
+            ""
+        }
+    val address = forwarded.ifEmpty { peer }
+    return address.take(CLIENT_KEY_MAX).ifEmpty { "unknown" }
 }

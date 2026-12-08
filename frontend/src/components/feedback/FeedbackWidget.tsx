@@ -31,6 +31,7 @@ export default function FeedbackWidget() {
   const memoId = useId();
   const fileRef = useRef<HTMLInputElement>(null);
   const attachmentsRef = useRef<Attachment[]>([]);
+  const compressionJobs = useRef(0);
   const [open, setOpen] = useState(false);
   const [text, setText] = useState(() => readFeedbackDraft());
   const [attachments, setAttachments] = useState<Attachment[]>([]);
@@ -68,7 +69,7 @@ export default function FeedbackWidget() {
   }
 
   async function addFiles(files: File[]) {
-    if (files.length === 0) return;
+    if (mutation.isPending || files.length === 0) return;
     const room = MAX_IMAGES - attachmentsRef.current.length;
     if (room <= 0) {
       setError("画像は4枚までです");
@@ -76,6 +77,7 @@ export default function FeedbackWidget() {
     }
     const accepted = files.slice(0, room);
     if (files.length > room) setError("画像は4枚までです");
+    compressionJobs.current += 1;
     setCompressing(true);
     try {
       for (const file of accepted) {
@@ -96,7 +98,8 @@ export default function FeedbackWidget() {
     } catch {
       setError("画像を圧縮できませんでした。別の画像で試してください。");
     } finally {
-      setCompressing(false);
+      compressionJobs.current -= 1;
+      if (compressionJobs.current === 0) setCompressing(false);
     }
   }
 
@@ -111,6 +114,7 @@ export default function FeedbackWidget() {
   }
 
   function onPaste(event: ClipboardEvent<HTMLFormElement>) {
+    if (mutation.isPending) return;
     const files: File[] = [];
     for (const item of event.clipboardData.items) {
       if (item.kind !== "file" || !item.type.startsWith("image/")) continue;
@@ -128,20 +132,30 @@ export default function FeedbackWidget() {
     if (!note || compressing || mutation.isPending) return;
     setError(null);
     const page = readPageContext();
+    const sentAttachments = attachmentsRef.current;
+    const sentIds = new Set(sentAttachments.map((item) => item.id));
     try {
       await mutation.mutateAsync({
         data: {
           metadata: { ...page, text: note },
-          images: attachments.map((item) => item.blob),
+          images: sentAttachments.map((item) => item.blob),
         },
       });
-      for (const item of attachmentsRef.current) {
-        URL.revokeObjectURL(item.previewUrl);
-      }
-      attachmentsRef.current = [];
-      setAttachments([]);
-      setText("");
-      writeFeedbackDraft("");
+      setAttachments((current) => {
+        const kept: Attachment[] = [];
+        for (const item of current) {
+          if (sentIds.has(item.id)) URL.revokeObjectURL(item.previewUrl);
+          else kept.push(item);
+        }
+        attachmentsRef.current = kept;
+        return kept;
+      });
+      let remaining = "";
+      setText((current) => {
+        remaining = current.trim() === note ? "" : current;
+        return remaining;
+      });
+      writeFeedbackDraft(remaining);
       setOpen(false);
       setConfirmation(true);
     } catch (caught) {
@@ -229,6 +243,7 @@ export default function FeedbackWidget() {
                 id={memoId}
                 name="memo"
                 required
+                disabled={mutation.isPending}
                 value={text}
                 placeholder="気になったこと、直してほしいことを書いてください"
                 className="min-h-24 text-sm"
@@ -241,7 +256,11 @@ export default function FeedbackWidget() {
                 type="button"
                 variant="outline"
                 size="sm"
-                disabled={attachments.length >= MAX_IMAGES || compressing}
+                disabled={
+                  attachments.length >= MAX_IMAGES ||
+                  compressing ||
+                  mutation.isPending
+                }
                 onClick={() => fileRef.current?.click()}
               >
                 <ImageIcon />
@@ -284,7 +303,8 @@ export default function FeedbackWidget() {
                     <button
                       type="button"
                       aria-label={`添付画像 ${index + 1} を削除`}
-                      className="absolute top-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-foreground/80 text-background"
+                      className="absolute top-0.5 right-0.5 grid size-4 place-items-center rounded-full bg-foreground/80 text-background disabled:opacity-50"
+                      disabled={mutation.isPending}
                       onClick={() => removeAttachment(item.id)}
                     >
                       <X className="size-2.5" />

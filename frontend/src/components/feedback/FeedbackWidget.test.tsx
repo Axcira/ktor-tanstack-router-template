@@ -76,6 +76,24 @@ describe("FeedbackWidget", () => {
     expect(bodies[0].getAll("images")).toHaveLength(1);
   });
 
+  it("disables the memo while a send is in flight", async () => {
+    let release: (response: Response) => void = () => {};
+    const pending = new Promise<Response>((resolve) => {
+      release = resolve;
+    });
+    server.use(http.post("*/api/v1/feedback", () => pending));
+    const user = userEvent.setup();
+    renderWithProviders(<FeedbackWidget />);
+    await user.click(screen.getByRole("button", { name: "気になる点をメモ" }));
+    await user.type(await screen.findByRole("textbox"), "送信中のメモ");
+    await user.click(screen.getByRole("button", { name: "送信" }));
+
+    await waitFor(() => expect(screen.getByRole("textbox")).toBeDisabled());
+    release(new HttpResponse(null, { status: 204 }));
+    await screen.findByRole("status");
+    expect(localStorage.getItem(FEEDBACK_DRAFT_KEY)).toBeNull();
+  });
+
   it("shows a rate-limit error and keeps the draft", async () => {
     server.use(
       http.post("*/api/v1/feedback", () =>

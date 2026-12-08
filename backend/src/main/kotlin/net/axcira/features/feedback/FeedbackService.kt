@@ -20,16 +20,25 @@ class FeedbackService {
     fun status(): FeedbackStatusResponse = FeedbackStatusResponse(enabled = configuredWebhookUrl() != null)
 
     /**
+     * Consume one attempt before the body is read.
+     * Returns [FeedbackSubmitResult.Disabled] without consuming an attempt,
+     * [FeedbackSubmitResult.RateLimited] when the bucket is full, or null when the caller may read the body.
+     */
+    fun reserve(clientKey: String): FeedbackSubmitResult? {
+        if (configuredWebhookUrl() == null) return FeedbackSubmitResult.Disabled
+        if (!rateLimiter.tryAcquire(clientKey)) return FeedbackSubmitResult.RateLimited
+        return null
+    }
+
+    /**
      * Validate and forward one submission.
-     * [clientKey] is the rate-limit bucket (client address), already bounded by the route.
+     * [reserve] has already consumed the attempt, including when this submission is invalid.
      */
     suspend fun submit(
         metadataJsonText: String?,
         images: List<IncomingImage>,
-        clientKey: String,
     ): FeedbackSubmitResult {
         val webhook = configuredWebhookUrl() ?: return FeedbackSubmitResult.Disabled
-        if (!rateLimiter.tryAcquire(clientKey)) return FeedbackSubmitResult.RateLimited
 
         val metadata =
             when (val parsed = parseMetadata(metadataJsonText, images.size)) {

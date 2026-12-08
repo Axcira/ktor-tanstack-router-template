@@ -35,12 +35,14 @@ class FeedbackRoutingTest {
     fun isolateConfig() {
         System.setProperty(WEBHOOK_PROPERTY, "")
         System.clearProperty(RATE_PROPERTY)
+        System.setProperty(TRUSTED_PROXIES_PROPERTY, "localhost,127.0.0.1,0:0:0:0:0:0:0:1")
     }
 
     @AfterAll
     fun clearConfig() {
         System.clearProperty(WEBHOOK_PROPERTY)
         System.clearProperty(RATE_PROPERTY)
+        System.clearProperty(TRUSTED_PROXIES_PROPERTY)
     }
 
     @Test
@@ -131,6 +133,15 @@ class FeedbackRoutingTest {
                         }.assertStatus(HttpStatusCode.BadRequest)
                         .bodyAsText()
                 assertTrue(huge.contains("2MB"))
+
+                val padded =
+                    client
+                        .post("/api/v1/feedback") {
+                            header("X-Forwarded-For", "203.0.113.25")
+                            setBody(note(extraSpaces = FeedbackLimits.METADATA_BYTES))
+                        }.assertStatus(HttpStatusCode.BadRequest)
+                        .bodyAsText()
+                assertTrue(padded.contains("大きすぎます"))
                 assertEquals(0, capture.requests.size)
             }
         }
@@ -319,11 +330,19 @@ class FeedbackRoutingTest {
         pageUrl: String = "https://mock.example/articles/42/edit?authuser=0",
         userAgent: String = "TestAgent",
         images: List<ImagePart> = emptyList(),
+        extraSpaces: Int = 0,
     ): MultiPartFormDataContent =
         MultiPartFormDataContent(
             formData {
                 val metadata =
-                    """{"text":${json.encodeToString(text)},"pageUrl":${json.encodeToString(pageUrl)},"viewport":{"width":1440,"height":900},"scroll":{"x":0,"y":240},"userAgent":${json.encodeToString(userAgent)}}"""
+                    buildString {
+                        append("{\"text\":${json.encodeToString(text)},")
+                        append("\"pageUrl\":${json.encodeToString(pageUrl)},")
+                        append("\"viewport\":{\"width\":1440,\"height\":900},")
+                        append("\"scroll\":{\"x\":0,\"y\":240},")
+                        append("\"userAgent\":${json.encodeToString(userAgent)}}")
+                        repeat(extraSpaces) { append(' ') }
+                    }
                 append(
                     "metadata",
                     metadata,
