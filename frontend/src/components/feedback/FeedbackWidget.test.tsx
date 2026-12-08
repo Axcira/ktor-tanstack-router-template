@@ -7,6 +7,24 @@ import { renderWithProviders } from "@/test/render";
 import { FEEDBACK_DRAFT_KEY } from "./draft";
 import FeedbackWidget from "./FeedbackWidget";
 
+function metadataFrom(body: string): {
+  text: string;
+  pageUrl: string;
+  viewport: { width: number; height: number };
+  scroll: { x: number; y: number };
+  userAgent: string;
+} {
+  const marker = body.indexOf('name="metadata"');
+  const start = body.indexOf("{", marker);
+  let depth = 0;
+  for (let index = start; index < body.length; index++) {
+    if (body[index] === "{") depth += 1;
+    if (body[index] === "}") depth -= 1;
+    if (depth === 0) return JSON.parse(body.slice(start, index + 1));
+  }
+  throw new Error("metadata JSON was not in the request");
+}
+
 vi.mock("./compressImage", async () => {
   const actual =
     await vi.importActual<typeof import("./compressImage")>("./compressImage");
@@ -38,10 +56,12 @@ describe("FeedbackWidget", () => {
   });
 
   it("sends text and images, then clears the draft and confirms", async () => {
-    const bodies: FormData[] = [];
+    const bodies: string[] = [];
     server.use(
       http.post("*/api/v1/feedback", async ({ request }) => {
-        bodies.push(await request.formData());
+        // Read text, not formData. formData() on this multipart body does not
+        // settle in CI, so the confirmation never appears.
+        bodies.push(await request.text());
         return new HttpResponse(null, { status: 204 });
       }),
     );
@@ -57,6 +77,7 @@ describe("FeedbackWidget", () => {
       type: "image/png",
     });
     await user.upload(input, image);
+    await screen.findByRole("img", { name: "添付画像 1" });
     await user.click(screen.getByRole("button", { name: "送信" }));
 
     await screen.findByRole("status");
@@ -65,7 +86,7 @@ describe("FeedbackWidget", () => {
     );
     expect(localStorage.getItem(FEEDBACK_DRAFT_KEY)).toBeNull();
     expect(bodies).toHaveLength(1);
-    const metadata = JSON.parse(String(bodies[0].get("metadata")));
+    const metadata = metadataFrom(bodies[0]);
     expect(metadata.text).toBe("タイトルが切れます");
     expect(metadata.pageUrl).toContain("http");
     expect(metadata.viewport.width).toEqual(expect.any(Number));
@@ -73,7 +94,7 @@ describe("FeedbackWidget", () => {
       expect.objectContaining({ x: expect.any(Number), y: expect.any(Number) }),
     );
     expect(typeof metadata.userAgent).toBe("string");
-    expect(bodies[0].getAll("images")).toHaveLength(1);
+    expect(bodies[0]).toContain('name="images"');
   });
 
   it("disables the memo while a send is in flight", async () => {
