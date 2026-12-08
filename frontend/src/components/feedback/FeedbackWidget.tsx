@@ -222,16 +222,6 @@ export default function FeedbackWidget() {
               </Button>
             </div>
 
-            <div className="rounded-md bg-muted px-2.5 py-1.5 text-xs leading-relaxed text-muted-foreground">
-              このページについて:{" "}
-              <span className="text-foreground/80">
-                {pageLabel(context.pageUrl)}
-              </span>
-              <br />
-              {context.viewport.width}×{context.viewport.height} · スクロール Y:{" "}
-              {context.scroll.y}
-            </div>
-
             <div className="flex flex-col gap-1.5">
               <Label htmlFor={memoId}>
                 メモ
@@ -266,9 +256,6 @@ export default function FeedbackWidget() {
                 <ImageIcon />
                 画像を添付
               </Button>
-              <span className="min-w-0 flex-1 text-xs text-muted-foreground">
-                Ctrl+V で貼り付けもできます
-              </span>
               <span className="text-xs text-muted-foreground tabular-nums">
                 {attachments.length}/{MAX_IMAGES}
               </span>
@@ -312,13 +299,6 @@ export default function FeedbackWidget() {
                   </li>
                 ))}
               </ul>
-            ) : null}
-            {attachments.length > 0 || compressing ? (
-              <p className="text-xs text-muted-foreground">
-                {compressing
-                  ? "画像を圧縮しています…"
-                  : "画像は自動で圧縮されます"}
-              </p>
             ) : null}
 
             {error ? (
