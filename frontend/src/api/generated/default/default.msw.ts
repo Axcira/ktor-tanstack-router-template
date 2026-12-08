@@ -24,6 +24,7 @@ import type {
   CustomerDTO,
   CustomerList,
   CustomerOption,
+  FeedbackStatusResponse,
   ForceChangePasswordRequest,
   HealthResponse,
   LoginRequest,
@@ -33,6 +34,7 @@ import type {
   ProductList,
   ReorderMasterInput,
   RoleDTO,
+  SubmitFeedbackV1Body,
   TagMasterDTO,
   TagMasterList,
   UpdateArticleInput,
@@ -53,6 +55,7 @@ import {
   getCreateRoleV1ResponseMock,
   getCreateTagV1ResponseMock,
   getCreateUserV1ResponseMock,
+  getFeedbackStatusV1ResponseMock,
   getGetArticleV1ResponseMock,
   getGetCustomerV1ResponseMock,
   getGetProductV1ResponseMock,
@@ -116,6 +119,7 @@ export {
   getUpdateRoleV1ResponseMock,
   getHealthV1ResponseMock,
   getVersionV1ResponseMock,
+  getFeedbackStatusV1ResponseMock,
 } from "./default.faker";
 
 export const getLoginV1MockHandler = (
@@ -1317,6 +1321,57 @@ export const getVersionV1MockHandler = (
     options,
   );
 };
+
+export const getFeedbackStatusV1MockHandler = (
+  overrideResponse?:
+    | FeedbackStatusResponse
+    | ((
+        info: Parameters<HttpResponseResolver>[0],
+      ) => Promise<FeedbackStatusResponse> | FeedbackStatusResponse),
+  options?: RequestHandlerOptions,
+) => {
+  return http.get(
+    "*/api/v1/feedback/status",
+    async (info: Parameters<HttpResponseResolver>[0]) => {
+      return HttpResponse.json(
+        overrideResponse !== undefined
+          ? typeof overrideResponse === "function"
+            ? await overrideResponse(info)
+            : overrideResponse
+          : getFeedbackStatusV1ResponseMock(),
+        { status: 200 },
+      );
+    },
+    options,
+  );
+};
+
+export const getSubmitFeedbackV1MockHandler = (
+  overrideResponse?:
+    | void
+    | ((
+        info: Parameters<
+          HttpResponseResolver<PathParams, SubmitFeedbackV1Body>
+        >[0],
+      ) => Promise<void> | void),
+  options?: RequestHandlerOptions,
+) => {
+  return http.post<PathParams, SubmitFeedbackV1Body>(
+    "*/api/v1/feedback",
+    async (
+      info: Parameters<
+        HttpResponseResolver<PathParams, SubmitFeedbackV1Body>
+      >[0],
+    ) => {
+      if (typeof overrideResponse === "function") {
+        await overrideResponse(info);
+      }
+
+      return new HttpResponse(null, { status: 204 });
+    },
+    options,
+  );
+};
 export const getDefaultMock = () => [
   getLoginV1MockHandler(),
   getLogoutV1MockHandler(),
@@ -1365,4 +1420,6 @@ export const getDefaultMock = () => [
   getUpdateRoleV1MockHandler(),
   getHealthV1MockHandler(),
   getVersionV1MockHandler(),
+  getFeedbackStatusV1MockHandler(),
+  getSubmitFeedbackV1MockHandler(),
 ];

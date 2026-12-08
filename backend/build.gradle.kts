@@ -62,6 +62,8 @@ dependencies {
     implementation(libs.argon2.jvm)
     implementation(libs.flyway.core)
     implementation(libs.flyway.database.postgresql)
+    implementation(ktorLibs.client.core)
+    implementation(ktorLibs.client.cio)
 
     "codegenImplementation"(ktorLibs.server.testHost)
 
