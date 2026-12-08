@@ -36,6 +36,8 @@ import type {
   CustomerOption,
   DeleteRoleV1Params,
   ErrorResponse,
+  FeedbackErrorResponse,
+  FeedbackStatusResponse,
   ForceChangePasswordRequest,
   GetRolesV1Params,
   GetUserPermissionsV1Params,
@@ -52,6 +54,7 @@ import type {
   ProductList,
   ReorderMasterInput,
   RoleDTO,
+  SubmitFeedbackV1Body,
   TagMasterDTO,
   TagMasterList,
   UpdateArticleInput,
@@ -6697,3 +6700,319 @@ export function useVersionV1<
 
   return withQueryKey(query, queryOptions.queryKey);
 }
+
+export type feedbackStatusV1Response200 = {
+  data: FeedbackStatusResponse;
+  status: 200;
+};
+
+export type feedbackStatusV1ResponseSuccess = feedbackStatusV1Response200 & {
+  headers: Headers;
+};
+
+export const getFeedbackStatusV1Url = () => {
+  return `/api/v1/feedback/status`;
+};
+
+/**
+ * @summary Whether feedback submission is enabled.
+Does not reveal the webhook URL.
+ */
+export const feedbackStatusV1 = async (
+  options?: Parameters<typeof customFetch>[1],
+): Promise<feedbackStatusV1ResponseSuccess> => {
+  return customFetch<feedbackStatusV1ResponseSuccess>(
+    getFeedbackStatusV1Url(),
+    {
+      ...options,
+      method: "GET",
+    },
+  );
+};
+
+export const getFeedbackStatusV1QueryKey = () => {
+  return [`/api/v1/feedback/status`] as const;
+};
+
+export const getFeedbackStatusV1QueryOptions = <
+  TData = Awaited<ReturnType<typeof feedbackStatusV1>>,
+  TError = ErrorType<unknown>,
+>(options?: {
+  query?: Partial<
+    UseQueryOptions<Awaited<ReturnType<typeof feedbackStatusV1>>, TError, TData>
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}) => {
+  const { query: queryOptions, request: requestOptions } = options ?? {};
+
+  const queryKey = queryOptions?.queryKey ?? getFeedbackStatusV1QueryKey();
+
+  const queryFn: QueryFunction<
+    Awaited<ReturnType<typeof feedbackStatusV1>>
+  > = ({ signal }) => feedbackStatusV1({ signal, ...requestOptions });
+
+  return { queryKey, queryFn, ...queryOptions } as UseQueryOptions<
+    Awaited<ReturnType<typeof feedbackStatusV1>>,
+    TError,
+    TData
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+};
+
+export type FeedbackStatusV1QueryResult = NonNullable<
+  Awaited<ReturnType<typeof feedbackStatusV1>>
+>;
+export type FeedbackStatusV1QueryError = ErrorType<unknown>;
+
+/**
+ * @summary Whether feedback submission is enabled.
+Does not reveal the webhook URL.
+ */
+export function useFeedbackStatusV1<
+  TData = Awaited<ReturnType<typeof feedbackStatusV1>>,
+  TError = ErrorType<unknown>,
+>(
+  options: {
+    query: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof feedbackStatusV1>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        DefinedInitialDataOptions<
+          Awaited<ReturnType<typeof feedbackStatusV1>>,
+          TError,
+          Awaited<ReturnType<typeof feedbackStatusV1>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): DefinedUseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Whether feedback submission is enabled.
+Does not reveal the webhook URL.
+ */
+export function useFeedbackStatusV1<
+  TData = Awaited<ReturnType<typeof feedbackStatusV1>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof feedbackStatusV1>>,
+        TError,
+        TData
+      >
+    > &
+      Pick<
+        UndefinedInitialDataOptions<
+          Awaited<ReturnType<typeof feedbackStatusV1>>,
+          TError,
+          Awaited<ReturnType<typeof feedbackStatusV1>>
+        >,
+        "initialData"
+      >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Whether feedback submission is enabled.
+Does not reveal the webhook URL.
+ */
+export function useFeedbackStatusV1<
+  TData = Awaited<ReturnType<typeof feedbackStatusV1>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof feedbackStatusV1>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+};
+/**
+ * @summary Whether feedback submission is enabled.
+Does not reveal the webhook URL.
+ */
+export function useFeedbackStatusV1<
+  TData = Awaited<ReturnType<typeof feedbackStatusV1>>,
+  TError = ErrorType<unknown>,
+>(
+  options?: {
+    query?: Partial<
+      UseQueryOptions<
+        Awaited<ReturnType<typeof feedbackStatusV1>>,
+        TError,
+        TData
+      >
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseQueryResult<TData, TError> & {
+  queryKey: DataTag<QueryKey, TData, TError>;
+} {
+  const queryOptions = getFeedbackStatusV1QueryOptions(options);
+
+  const query = useQuery(queryOptions, queryClient) as UseQueryResult<
+    TData,
+    TError
+  > & { queryKey: DataTag<QueryKey, TData, TError> };
+
+  return withQueryKey(query, queryOptions.queryKey);
+}
+
+export type submitFeedbackV1Response204 = {
+  data: void;
+  status: 204;
+};
+
+export type submitFeedbackV1Response400 = {
+  data: ValidationErrorBody;
+  status: 400;
+};
+
+export type submitFeedbackV1Response404 = {
+  data: FeedbackErrorResponse;
+  status: 404;
+};
+
+export type submitFeedbackV1Response429 = {
+  data: FeedbackErrorResponse;
+  status: 429;
+};
+
+export type submitFeedbackV1Response502 = {
+  data: FeedbackErrorResponse;
+  status: 502;
+};
+
+export type submitFeedbackV1ResponseSuccess = submitFeedbackV1Response204 & {
+  headers: Headers;
+};
+export type submitFeedbackV1ResponseError = (
+  | submitFeedbackV1Response400
+  | submitFeedbackV1Response404
+  | submitFeedbackV1Response429
+  | submitFeedbackV1Response502
+) & {
+  headers: Headers;
+};
+
+export const getSubmitFeedbackV1Url = () => {
+  return `/api/v1/feedback`;
+};
+
+/**
+ * @summary Forward one feedback note to the configured Discord webhook.
+ */
+export const submitFeedbackV1 = async (
+  submitFeedbackV1Body: SubmitFeedbackV1Body,
+  options?: Parameters<typeof customFetch>[1],
+): Promise<submitFeedbackV1ResponseSuccess> => {
+  const formData = new FormData();
+  formData.append(`metadata`, JSON.stringify(submitFeedbackV1Body.metadata));
+  if (submitFeedbackV1Body.images !== undefined) {
+    submitFeedbackV1Body.images.forEach((value) =>
+      formData.append(`images`, value),
+    );
+  }
+
+  return customFetch<submitFeedbackV1ResponseSuccess>(
+    getSubmitFeedbackV1Url(),
+    {
+      ...options,
+      method: "POST",
+      body: formData,
+    },
+  );
+};
+
+export const getSubmitFeedbackV1MutationKey = () =>
+  ["submitFeedbackV1"] as const;
+
+export const getSubmitFeedbackV1MutationOptions = <
+  TError = ErrorType<ValidationErrorBody | FeedbackErrorResponse>,
+  TContext = unknown,
+>(options?: {
+  mutation?: UseMutationOptions<
+    Awaited<ReturnType<typeof submitFeedbackV1>>,
+    TError,
+    SubmitFeedbackV1MutationVariables,
+    TContext
+  >;
+  request?: SecondParameter<typeof customFetch>;
+}): UseMutationOptions<
+  Awaited<ReturnType<typeof submitFeedbackV1>>,
+  TError,
+  SubmitFeedbackV1MutationVariables,
+  TContext
+> => {
+  const mutationKey = getSubmitFeedbackV1MutationKey();
+  const { mutation: mutationOptions, request: requestOptions } = options
+    ? options.mutation &&
+      "mutationKey" in options.mutation &&
+      options.mutation.mutationKey
+      ? options
+      : { ...options, mutation: { ...options.mutation, mutationKey } }
+    : { mutation: { mutationKey }, request: undefined };
+
+  const mutationFn: MutationFunction<
+    Awaited<ReturnType<typeof submitFeedbackV1>>,
+    SubmitFeedbackV1MutationVariables
+  > = (props) => {
+    const { data } = props ?? {};
+
+    return submitFeedbackV1(data, requestOptions);
+  };
+
+  return { mutationFn, ...mutationOptions };
+};
+
+export type SubmitFeedbackV1MutationResult = NonNullable<
+  Awaited<ReturnType<typeof submitFeedbackV1>>
+>;
+export type SubmitFeedbackV1MutationBody = SubmitFeedbackV1Body;
+export type SubmitFeedbackV1MutationError = ErrorType<
+  ValidationErrorBody | FeedbackErrorResponse
+>;
+export type SubmitFeedbackV1MutationVariables = { data: SubmitFeedbackV1Body };
+
+/** @summary Forward one feedback note to the configured Discord webhook. */
+export const useSubmitFeedbackV1 = <
+  TError = ErrorType<ValidationErrorBody | FeedbackErrorResponse>,
+  TContext = unknown,
+>(
+  options?: {
+    mutation?: UseMutationOptions<
+      Awaited<ReturnType<typeof submitFeedbackV1>>,
+      TError,
+      SubmitFeedbackV1MutationVariables,
+      TContext
+    >;
+    request?: SecondParameter<typeof customFetch>;
+  },
+  queryClient?: QueryClient,
+): UseMutationResult<
+  Awaited<ReturnType<typeof submitFeedbackV1>>,
+  TError,
+  SubmitFeedbackV1MutationVariables,
+  TContext
+> => {
+  return useMutation(getSubmitFeedbackV1MutationOptions(options), queryClient);
+};

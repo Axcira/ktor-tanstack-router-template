@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-router";
 import { TanStackRouterDevtoolsPanel } from "@tanstack/react-router-devtools";
 import { AccountDialogHost } from "@/components/AccountDialogHost";
+import { FeedbackGate } from "@/components/feedback/FeedbackGate";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useThemeEffect } from "@/hooks/useThemeEffect";
@@ -53,6 +54,7 @@ function RootComponent() {
             <Outlet />
           </main>
           <AccountDialogHost />
+          <FeedbackGate />
           <Toaster />
         </TooltipProvider>
       </QueryClientProvider>
