@@ -1,6 +1,6 @@
 [versions]
 exposed = "1.6.1"
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 logback = "1.6.8"
 hikaricp = "7.1.0"
 postgres = "42.7.15"
