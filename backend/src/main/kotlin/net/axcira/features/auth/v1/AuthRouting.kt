@@ -116,7 +116,8 @@ fun Application.auth() {
                 /**
                  * Change the signed-in user's password.
                  * Requires ChangePassword and the current password.
-                 * When logoutOtherSessions is true, this user's account sessions on other device sessions are revoked.
+                 * When logoutOtherSessions is true, this user's account sessions on other device sessions must sign in again.
+                 * Those slots are kept with requiresReauth and return ACCOUNT_REAUTH_REQUIRED until that account signs in again.
                  * The account on this device stays, including any other accounts signed in beside it.
                  * Omitted or false leaves other account sessions in place.
                  *

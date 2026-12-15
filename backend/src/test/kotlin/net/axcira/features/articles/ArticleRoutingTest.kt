@@ -4,18 +4,23 @@ import io.ktor.client.call.*
 import io.ktor.client.request.*
 import io.ktor.http.*
 import io.ktor.server.plugins.di.*
+import net.axcira.UpdateResult
 import net.axcira.assertStatus
 import net.axcira.db.Roles
+import net.axcira.db.Tags
 import net.axcira.extraClient
 import net.axcira.features.auth.LoginRequest
 import net.axcira.features.permissions.Permission
 import net.axcira.features.users.CreateUserInput
 import net.axcira.features.users.UserService
 import net.axcira.login
+import net.axcira.plugins.Optional
 import net.axcira.plugins.dbQuery
 import net.axcira.test
+import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.insertAndGetId
+import org.jetbrains.exposed.v1.jdbc.selectAll
 import org.junit.jupiter.api.Test
 import kotlin.test.assertContains
 import kotlin.test.assertEquals
@@ -156,6 +161,24 @@ class ArticleRoutingTest {
             } finally {
                 readerClient.close()
                 staffClient.close()
+            }
+        }
+
+    @Test
+    fun `updating tags of a missing article is not found and writes no tags`() =
+        test {
+            val database: Database by application.dependencies
+            val service = ArticleService(database)
+
+            val result =
+                service.update(
+                    9_999u,
+                    UpdateArticleInput(tagList = Optional.Present(listOf("ghost-tag"))),
+                )
+
+            assertEquals(UpdateResult.NotFound, result)
+            database.dbQuery {
+                assertTrue(Tags.selectAll().where { Tags.name eq "ghost-tag" }.empty())
             }
         }
 }

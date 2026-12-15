@@ -129,7 +129,8 @@ fun Application.users() {
 
                 /**
                  * Replace another user's password without the current one.
-                 * Requires ManageUsers. When logoutSessions is true, every account session for that user is revoked.
+                 * Requires ManageUsers. When logoutSessions is true, every account session for that user must sign in again.
+                 * Those slots are kept with requiresReauth and return ACCOUNT_REAUTH_REQUIRED until that account signs in again.
                  * Omitted or false leaves their sessions in place.
                  *
                  * OperationID: forceChangePasswordV1
