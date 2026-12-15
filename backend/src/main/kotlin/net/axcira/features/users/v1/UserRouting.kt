@@ -35,7 +35,8 @@ fun Application.users() {
         authenticate {
             withPermission<Permission>(Permission.ManageUsers) {
                 /**
-                 * Get all users with pagination
+                 * Get users ordered by id with pagination.
+                 * Optional q filters by email (case-insensitive substring) and roleId filters by role, before pagination.
                  *
                  * OperationID: getUsersV1
                  */
@@ -45,7 +46,16 @@ fun Application.users() {
                             call.request.queryParameters["limit"]?.toIntOrNull() ?: 20,
                             call.request.queryParameters["offset"]?.toIntOrNull() ?: 0,
                         )
-                    val allUsers = userService.getAllUsers(pagination)
+                    val q =
+                        call.request.queryParameters["q"]
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                    val roleIdRaw = call.request.queryParameters["roleId"]
+                    val roleId = roleIdRaw?.toUIntOrNull()
+                    if (roleIdRaw != null && roleId == null) {
+                        return@get call.respond(HttpStatusCode.BadRequest, "roleId must be a positive integer")
+                    }
+                    val allUsers = userService.getAllUsers(pagination, q, roleId)
                     call.respond(allUsers)
                 }
 

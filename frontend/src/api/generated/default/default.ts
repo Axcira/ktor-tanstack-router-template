@@ -761,7 +761,15 @@ export type getUsersV1Response200 = {
   status: 200;
 };
 
+export type getUsersV1Response400 = {
+  data: string;
+  status: 400;
+};
+
 export type getUsersV1ResponseSuccess = getUsersV1Response200 & {
+  headers: Headers;
+};
+export type getUsersV1ResponseError = getUsersV1Response400 & {
   headers: Headers;
 };
 
@@ -782,7 +790,8 @@ export const getGetUsersV1Url = (params?: GetUsersV1Params) => {
 };
 
 /**
- * @summary Get all users with pagination
+ * @summary Get users ordered by id with pagination.
+Optional q filters by email (case-insensitive substring) and roleId filters by role, before pagination.
  */
 export const getUsersV1 = async (
   params?: GetUsersV1Params,
@@ -800,7 +809,7 @@ export const getGetUsersV1QueryKey = (params?: GetUsersV1Params) => {
 
 export const getGetUsersV1QueryOptions = <
   TData = Awaited<ReturnType<typeof getUsersV1>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<string>,
 >(
   params?: GetUsersV1Params,
   options?: {
@@ -828,12 +837,15 @@ export const getGetUsersV1QueryOptions = <
 export type GetUsersV1QueryResult = NonNullable<
   Awaited<ReturnType<typeof getUsersV1>>
 >;
-export type GetUsersV1QueryError = ErrorType<unknown>;
+export type GetUsersV1QueryError = ErrorType<string>;
 
-/** @summary Get all users with pagination */
+/**
+ * @summary Get users ordered by id with pagination.
+Optional q filters by email (case-insensitive substring) and roleId filters by role, before pagination.
+ */
 export function useGetUsersV1<
   TData = Awaited<ReturnType<typeof getUsersV1>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<string>,
 >(
   params: undefined | GetUsersV1Params,
   options: {
@@ -854,10 +866,13 @@ export function useGetUsersV1<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Get all users with pagination */
+/**
+ * @summary Get users ordered by id with pagination.
+Optional q filters by email (case-insensitive substring) and roleId filters by role, before pagination.
+ */
 export function useGetUsersV1<
   TData = Awaited<ReturnType<typeof getUsersV1>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<string>,
 >(
   params?: GetUsersV1Params,
   options?: {
@@ -878,10 +893,13 @@ export function useGetUsersV1<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Get all users with pagination */
+/**
+ * @summary Get users ordered by id with pagination.
+Optional q filters by email (case-insensitive substring) and roleId filters by role, before pagination.
+ */
 export function useGetUsersV1<
   TData = Awaited<ReturnType<typeof getUsersV1>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<string>,
 >(
   params?: GetUsersV1Params,
   options?: {
@@ -894,10 +912,13 @@ export function useGetUsersV1<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Get all users with pagination */
+/**
+ * @summary Get users ordered by id with pagination.
+Optional q filters by email (case-insensitive substring) and roleId filters by role, before pagination.
+ */
 export function useGetUsersV1<
   TData = Awaited<ReturnType<typeof getUsersV1>>,
-  TError = ErrorType<unknown>,
+  TError = ErrorType<string>,
 >(
   params?: GetUsersV1Params,
   options?: {
@@ -5840,7 +5861,8 @@ export const getGetRolesV1Url = (params?: GetRolesV1Params) => {
 };
 
 /**
- * @summary Get all roles
+ * @summary Get roles ordered by id with pagination.
+Optional q filters by name or description (case-insensitive substring) before pagination.
  */
 export const getRolesV1 = async (
   params?: GetRolesV1Params,
@@ -5888,7 +5910,10 @@ export type GetRolesV1QueryResult = NonNullable<
 >;
 export type GetRolesV1QueryError = ErrorType<unknown>;
 
-/** @summary Get all roles */
+/**
+ * @summary Get roles ordered by id with pagination.
+Optional q filters by name or description (case-insensitive substring) before pagination.
+ */
 export function useGetRolesV1<
   TData = Awaited<ReturnType<typeof getRolesV1>>,
   TError = ErrorType<unknown>,
@@ -5912,7 +5937,10 @@ export function useGetRolesV1<
 ): DefinedUseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Get all roles */
+/**
+ * @summary Get roles ordered by id with pagination.
+Optional q filters by name or description (case-insensitive substring) before pagination.
+ */
 export function useGetRolesV1<
   TData = Awaited<ReturnType<typeof getRolesV1>>,
   TError = ErrorType<unknown>,
@@ -5936,7 +5964,10 @@ export function useGetRolesV1<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Get all roles */
+/**
+ * @summary Get roles ordered by id with pagination.
+Optional q filters by name or description (case-insensitive substring) before pagination.
+ */
 export function useGetRolesV1<
   TData = Awaited<ReturnType<typeof getRolesV1>>,
   TError = ErrorType<unknown>,
@@ -5952,7 +5983,10 @@ export function useGetRolesV1<
 ): UseQueryResult<TData, TError> & {
   queryKey: DataTag<QueryKey, TData, TError>;
 };
-/** @summary Get all roles */
+/**
+ * @summary Get roles ordered by id with pagination.
+Optional q filters by name or description (case-insensitive substring) before pagination.
+ */
 export function useGetRolesV1<
   TData = Awaited<ReturnType<typeof getRolesV1>>,
   TError = ErrorType<unknown>,

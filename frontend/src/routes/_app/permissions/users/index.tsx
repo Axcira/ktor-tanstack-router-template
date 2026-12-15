@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import {
   createFileRoute,
   useNavigate,
@@ -19,6 +19,7 @@ import { ResponsiveSelect } from "@/components/ResponsiveSelect";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast";
+import { ROLE_OPTIONS_LIMIT } from "@/lib/role-options";
 import { selfQueryOptions } from "@/lib/self";
 import { queryClient as rootQueryClient } from "@/routes/__root";
 import { DeleteUserDialog } from "./-components/DeleteUserDialog";
@@ -37,16 +38,30 @@ function UsersPage() {
   const [page, setPage] = useState(1);
   const limit = 10;
   const offset = (page - 1) * limit;
+  const [search, setSearch] = useState("");
+  const [roleFilter, setRoleFilter] = useState<string>("all");
+  const q = search.trim();
 
+  // 検索とロールの絞り込みはページングより前にサーバー側で行う。
+  // 取得済みの 1 ページだけを絞り込むと、2 ページ目以降のユーザーが見つからない。
   const {
     data: usersResponse,
     isLoading: isLoadingUsers,
     isError: isErrorUsers,
-  } = useGetUsersV1({
-    limit: String(limit),
-    offset: String(offset),
+  } = useGetUsersV1(
+    {
+      limit: String(limit),
+      offset: String(offset),
+      ...(q ? { q } : {}),
+      ...(roleFilter === "all" ? {} : { roleId: roleFilter }),
+    },
+    // 検索語を変えるたびに読み込み中になって入力欄が無効化されないよう、前の結果を表示したまま取得する
+    { query: { placeholderData: keepPreviousData } },
+  );
+  const { data: rolesResponse, isLoading: isLoadingRoles } = useGetRolesV1({
+    limit: ROLE_OPTIONS_LIMIT,
+    offset: "0",
   });
-  const { data: rolesResponse, isLoading: isLoadingRoles } = useGetRolesV1();
 
   const deleteUserMutation = useDeleteUserV1();
 
@@ -58,18 +73,11 @@ function UsersPage() {
   const [users, setUsers] = useState<UserDTO[]>([]);
   const [deletingId, setDeletingId] = useState<number | null>(null);
 
-  const meta = (
-    usersResponse as { meta?: { totalCount?: number; totalPages?: number } }
-  )?.meta;
-
   useEffect(() => {
     if (usersResponse?.data) {
       setUsers(usersResponse.data);
     }
   }, [usersResponse?.data]);
-
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<string>("all");
 
   const [userToDelete, setUserToDelete] = useState<{
     id: number;
@@ -128,15 +136,6 @@ function UsersPage() {
       setDeletingId(null);
     }
   };
-
-  const filteredUsers = users.filter((user) => {
-    const matchesSearch = user.email
-      .toLowerCase()
-      .includes(search.toLowerCase());
-    const matchesRole =
-      roleFilter === "all" || user.roleId === Number(roleFilter);
-    return matchesSearch && matchesRole;
-  });
 
   if (isErrorUsers) {
     return (
@@ -209,16 +208,13 @@ function UsersPage() {
           />
         </div>
         <div className="text-sm text-muted-foreground self-end sm:self-center shrink-0">
-          該当ユーザー数:{" "}
-          <strong className="text-foreground">{filteredUsers.length}</strong>
-          {meta?.totalCount
-            ? ` / ${meta.totalCount} (全体)`
-            : ` / ${users.length} (現在ページ)`}
+          このページ:{" "}
+          <strong className="text-foreground">{users.length}</strong> 件
         </div>
       </div>
 
       <UsersTable
-        users={filteredUsers}
+        users={users}
         availableRoles={availableRoles}
         isLoading={isLoading}
         deletingId={deletingId}
@@ -241,11 +237,7 @@ function UsersPage() {
 
       <div className="flex items-center justify-between border-t pt-4">
         <div className="text-sm text-muted-foreground">
-          {meta?.totalPages && (
-            <span>
-              全 {meta.totalPages} ページ中 {page} ページ目を表示
-            </span>
-          )}
+          {page} ページ目を表示
         </div>
         <div className="flex items-center gap-2">
           <Button
@@ -261,11 +253,7 @@ function UsersPage() {
             variant="outline"
             size="sm"
             onClick={() => setPage((p) => p + 1)}
-            disabled={
-              (meta?.totalPages
-                ? page >= meta.totalPages
-                : users.length < limit) || isLoading
-            }
+            disabled={users.length < limit || isLoading}
           >
             次へ
           </Button>

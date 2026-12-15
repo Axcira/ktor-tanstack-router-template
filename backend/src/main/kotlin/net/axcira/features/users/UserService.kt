@@ -11,9 +11,11 @@ import net.axcira.features.auth.PasswordHasher
 import net.axcira.features.auth.StoredAccount
 import net.axcira.features.auth.defaultAccount
 import net.axcira.features.auth.sessionJson
+import net.axcira.features.masters.containsIgnoreCase
 import net.axcira.paginate
 import net.axcira.plugins.Optional
 import net.axcira.plugins.dbQuery
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.and
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.isNull
@@ -176,10 +178,23 @@ class UserService(
                 .singleOrNull()
         }
 
-    suspend fun getAllUsers(pagination: Pagination): List<UserDTO> =
+    /**
+     * ユーザー一覧を ID 順に返す。
+     * [q] を指定するとメールアドレスの部分一致（大文字小文字を区別しない）、[roleId] を指定するとそのロールのユーザーに絞り込む。
+     * 絞り込みはページングより前にサーバー側で行うため、2 ページ目以降のユーザーも検索できる。
+     */
+    suspend fun getAllUsers(
+        pagination: Pagination,
+        q: String? = null,
+        roleId: UInt? = null,
+    ): List<UserDTO> =
         database.dbQuery {
             Users
                 .selectAll()
+                .apply {
+                    if (q != null) andWhere { containsIgnoreCase(Users.email, q) }
+                    if (roleId != null) andWhere { Users.roleId eq roleId }
+                }.orderBy(Users.id to SortOrder.ASC)
                 .paginate(pagination)
                 .toList()
                 .map { UserDTO(it[Users.id].value, it[Users.email], it[Users.roleId].value) }
