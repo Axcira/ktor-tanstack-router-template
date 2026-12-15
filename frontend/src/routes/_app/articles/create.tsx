@@ -8,7 +8,9 @@ import {
 import LoadingSpinner from "@/components/LoadingSpinner";
 import NoPermission from "@/components/NoPermission";
 import { ButtonLink } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { useAuthorize } from "@/hooks/useAuthorize";
+import { apiErrorMessage } from "@/lib/api-error";
 import ArticleForm, { type ArticleFormValues } from "./-components/ArticleForm";
 
 export const Route = createFileRoute("/_app/articles/create")({
@@ -54,7 +56,10 @@ function ArticleCreatePage() {
         await navigate({ to: "/articles" });
       }
     } catch (error) {
-      console.error("Failed to create article:", error);
+      toast.add({
+        type: "error",
+        title: apiErrorMessage(error, "記事を作成できませんでした。"),
+      });
     }
   };
 

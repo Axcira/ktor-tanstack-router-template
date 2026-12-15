@@ -22,7 +22,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { toast } from "@/components/ui/toast";
-import { apiErrorMessage } from "../api-error";
+import { apiErrorMessage } from "@/lib/api-error";
 import { DeleteMasterDialog } from "../DeleteMasterDialog";
 import { MasterListFrame } from "../MasterListFrame";
 import { RowActions } from "../RowActions";

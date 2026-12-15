@@ -51,7 +51,8 @@ export function RoleCard({
             >
               <Edit2 className="h-3.5 w-3.5" />
             </Button>
-            {role.name !== "Administrator" && (
+            {/* 削除可否はロール名ではなく権限で判定する（Administrator 権限を持つロールは削除させない） */}
+            {!isAdministrator && (
               <Button
                 aria-label="削除"
                 variant="ghost"
@@ -96,7 +97,8 @@ export function RoleCard({
                   .join(", ");
                 return (
                   <span
-                    key={p.type}
+                    // 同じ type（例: ManageMasters）が引数違いで複数並ぶため、権限全体を key にする
+                    key={JSON.stringify(p)}
                     className="inline-flex items-center rounded-sm bg-primary/5 px-2.5 py-0.5 text-xs font-medium text-primary border border-primary/10"
                     title={def?.description}
                   >

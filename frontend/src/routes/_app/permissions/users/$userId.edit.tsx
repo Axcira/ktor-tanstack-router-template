@@ -167,7 +167,9 @@ function UserEditPage() {
       </div>
 
       <div className="border rounded-lg p-6 bg-card shadow-sm">
+        {/* 別ユーザーの編集 URL へ直接移ったときに前のユーザーの入力状態を残さないよう、ユーザーごとに作り直す */}
         <UserForm
+          key={user.id}
           editingUser={user}
           availableRoles={availableRoles}
           onSubmit={handleSubmit}
@@ -178,7 +180,7 @@ function UserEditPage() {
       </div>
 
       <div className="border rounded-lg p-6 bg-card shadow-sm">
-        <ForcePasswordForm userId={user.id} />
+        <ForcePasswordForm key={user.id} userId={user.id} />
       </div>
     </div>
   );
