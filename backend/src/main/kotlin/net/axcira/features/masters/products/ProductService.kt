@@ -7,6 +7,7 @@ import net.axcira.features.masters.MasterDeleteResult
 import net.axcira.features.masters.MasterListQuery
 import net.axcira.features.masters.MasterWriteResult
 import net.axcira.features.masters.containsIgnoreCase
+import net.axcira.features.masters.isForeignKeyViolation
 import net.axcira.features.masters.isUniqueViolation
 import net.axcira.features.masters.nextFractionalKey
 import net.axcira.features.masters.nowUtc
@@ -130,6 +131,8 @@ class ProductService(
                 MasterWriteResult.Ok(row)
             }
         } catch (e: ExposedSQLException) {
+            // 存在確認の後に顧客が並行して削除されると外部キー違反になるため、入力不正として返す。
+            if (e.isForeignKeyViolation()) return MasterWriteResult.Invalid(MISSING_CUSTOMER)
             if (!e.isUniqueViolation()) throw e
             MasterWriteResult.Conflict(if (e.message.orEmpty().contains("sort_key")) DUPLICATE_SORT else DUPLICATE_CODE)
         }
@@ -169,6 +172,8 @@ class ProductService(
                 MasterWriteResult.Ok(row)
             }
         } catch (e: ExposedSQLException) {
+            // 存在確認の後に顧客が並行して削除されると外部キー違反になるため、入力不正として返す。
+            if (e.isForeignKeyViolation()) return MasterWriteResult.Invalid(MISSING_CUSTOMER)
             if (!e.isUniqueViolation()) throw e
             MasterWriteResult.Conflict(DUPLICATE_CODE)
         }

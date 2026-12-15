@@ -365,7 +365,8 @@ export const getChangePasswordV1Url = () => {
 /**
  * @summary Change the signed-in user's password.
 Requires ChangePassword and the current password.
-When logoutOtherSessions is true, this user's account sessions on other device sessions are revoked.
+When logoutOtherSessions is true, this user's account sessions on other device sessions must sign in again.
+Those slots are kept with requiresReauth and return ACCOUNT_REAUTH_REQUIRED until that account signs in again.
 The account on this device stays, including any other accounts signed in beside it.
 Omitted or false leaves other account sessions in place.
  */
@@ -441,7 +442,8 @@ export type ChangePasswordV1MutationVariables = {
 /**
  * @summary Change the signed-in user's password.
 Requires ChangePassword and the current password.
-When logoutOtherSessions is true, this user's account sessions on other device sessions are revoked.
+When logoutOtherSessions is true, this user's account sessions on other device sessions must sign in again.
+Those slots are kept with requiresReauth and return ACCOUNT_REAUTH_REQUIRED until that account signs in again.
 The account on this device stays, including any other accounts signed in beside it.
 Omitted or false leaves other account sessions in place.
  */
@@ -1116,7 +1118,8 @@ export const getForceChangePasswordV1Url = (id: string) => {
 
 /**
  * @summary Replace another user's password without the current one.
-Requires ManageUsers. When logoutSessions is true, every account session for that user is revoked.
+Requires ManageUsers. When logoutSessions is true, every account session for that user must sign in again.
+Those slots are kept with requiresReauth and return ACCOUNT_REAUTH_REQUIRED until that account signs in again.
 Omitted or false leaves their sessions in place.
  */
 export const forceChangePasswordV1 = async (
@@ -1193,7 +1196,8 @@ export type ForceChangePasswordV1MutationVariables = {
 
 /**
  * @summary Replace another user's password without the current one.
-Requires ManageUsers. When logoutSessions is true, every account session for that user is revoked.
+Requires ManageUsers. When logoutSessions is true, every account session for that user must sign in again.
+Those slots are kept with requiresReauth and return ACCOUNT_REAUTH_REQUIRED until that account signs in again.
 Omitted or false leaves their sessions in place.
  */
 export const useForceChangePasswordV1 = <

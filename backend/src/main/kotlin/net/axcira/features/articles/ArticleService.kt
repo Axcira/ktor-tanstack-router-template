@@ -6,6 +6,7 @@ import net.axcira.db.*
 import net.axcira.db.Articles.title
 import net.axcira.features.masters.RequestConflictException
 import net.axcira.features.masters.TAG_NAME_TAKEN
+import net.axcira.features.masters.TAG_SORT_KEY_CONFLICT
 import net.axcira.features.masters.collateC
 import net.axcira.features.masters.isUniqueViolation
 import net.axcira.features.masters.nextFractionalKey
@@ -159,6 +160,15 @@ class ArticleService(
         database.writeArticle {
             val (title, description, body, tagList) = article
             if (arrayOf(title, description, body, tagList).all { it is Optional.None }) return@writeArticle UpdateResult.NotModified
+            // タグを書き込む前に記事の存在を確かめ、行をロックして並行する削除を待たせる。
+            // 先にタグを書くと、存在しない記事 ID で外部キー違反の例外になる。
+            val missing =
+                Articles
+                    .selectAll()
+                    .where { Articles.id eq id }
+                    .forUpdate()
+                    .empty()
+            if (missing) return@writeArticle UpdateResult.NotFound
             val resultTags =
                 tagList.getOrNull()?.let { tags ->
                     val currentTags =
@@ -226,10 +236,23 @@ class ArticleService(
     }
 }
 
+/**
+ * 記事の書き込みで起きた一意制約違反を、違反した制約ごとに利用者向けの競合エラーへ変換する。
+ * タグ名の重複は [TAG_NAME_TAKEN]、並び順キーの衝突（タグの同時作成）は [TAG_SORT_KEY_CONFLICT] とし、
+ * それ以外の一意制約違反は想定外としてそのまま投げ直す。
+ */
 private suspend fun <T> Database.writeArticle(block: suspend Database.() -> T): T =
     try {
         dbQuery(block)
     } catch (e: ExposedSQLException) {
-        if (e.isUniqueViolation()) throw RequestConflictException(TAG_NAME_TAKEN)
-        throw e
+        if (!e.isUniqueViolation()) throw e
+        val message = e.message.orEmpty()
+        when {
+            message.contains(TAGS_SORT_KEY_CONSTRAINT) -> throw RequestConflictException(TAG_SORT_KEY_CONFLICT)
+            message.contains(TAGS_NAME_CONSTRAINT) -> throw RequestConflictException(TAG_NAME_TAKEN)
+            else -> throw e
+        }
     }
+
+private const val TAGS_NAME_CONSTRAINT = "tags_name_unique"
+private const val TAGS_SORT_KEY_CONSTRAINT = "tags_sort_key_unique"

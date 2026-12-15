@@ -158,7 +158,8 @@ class AuthService(
 
     /**
      * Replaces the signed-in user's password after the current one verifies.
-     * [keepSessionId] stays valid. Other sessions for the same user are removed only when requested.
+     * [keepSessionId] stays valid. When [logoutOtherSessions] is true, the user's account sessions on other
+     * device sessions are not deleted: they stay listed with `requiresReauth` until that account signs in again.
      */
     suspend fun changePassword(
         userId: UInt,
@@ -197,7 +198,8 @@ class AuthService(
 
     /**
      * Replaces [userId]'s password without the current one.
-     * When [logoutSessions] is true, every session for that user is removed.
+     * When [logoutSessions] is true, every account session for that user is flagged with `requiresReauth`.
+     * The rows stay listed until that account signs in again or is logged out.
      * Returns false when the user does not exist.
      */
     suspend fun forceChangePassword(
@@ -341,34 +343,33 @@ class AuthService(
         accountIndexHeader: String?,
     ): AccountResolution {
         val nowMillis = System.currentTimeMillis()
-        val accounts =
-            database.dbQuery {
-                if (!deviceSessionLive(deviceSessionId, nowMillis / 1000)) return@dbQuery null
-                activeAccounts(deviceSessionId, nowMillis)
-            } ?: return AccountResolution.Missing
-        val usable = accounts.filter { !it.requiresReauth }
-        if (accounts.isEmpty()) return AccountResolution.Missing
-        val header = accountIndexHeader?.takeIf { it.isNotBlank() }
-        val selected =
-            if (header == null) {
-                usable.defaultAccount()
-            } else {
-                val index = header.toIntOrNull()
-                if (index == null || index !in 0 until MAX_ACCOUNTS_PER_DEVICE) {
-                    return AccountResolution.InvalidIndex
-                }
-                val slot = accounts.find { it.index == index } ?: return AccountResolution.InvalidIndex
-                if (slot.requiresReauth) return AccountResolution.ReauthRequired
-                slot
-            } ?: return AccountResolution.Missing
-        val defaultAccount = usable.defaultAccount()
-        if (header != null && defaultAccount != null && selected.index != defaultAccount.index) {
-            database.dbQuery {
+        // 枠の読み取り、ユーザーの存在確認、既定の切り替えを 1 つのトランザクションで行う。
+        // 別々に確定させると、ユーザー削除と競合したときに存在しないユーザーを既定にしうる。
+        return database.dbQuery {
+            if (!deviceSessionLive(deviceSessionId, nowMillis / 1000)) return@dbQuery AccountResolution.Missing
+            val accounts = activeAccounts(deviceSessionId, nowMillis)
+            if (accounts.isEmpty()) return@dbQuery AccountResolution.Missing
+            val usable = accounts.filter { !it.requiresReauth }
+            val header = accountIndexHeader?.takeIf { it.isNotBlank() }
+            val selected =
+                if (header == null) {
+                    usable.defaultAccount()
+                } else {
+                    val index = header.toIntOrNull()
+                    if (index == null || index !in 0 until MAX_ACCOUNTS_PER_DEVICE) {
+                        return@dbQuery AccountResolution.InvalidIndex
+                    }
+                    val slot = accounts.find { it.index == index } ?: return@dbQuery AccountResolution.InvalidIndex
+                    if (slot.requiresReauth) return@dbQuery AccountResolution.ReauthRequired
+                    slot
+                } ?: return@dbQuery AccountResolution.Missing
+            val session = findUserSession(selected.userId) ?: return@dbQuery AccountResolution.Missing
+            val defaultAccount = usable.defaultAccount()
+            if (header != null && defaultAccount != null && selected.index != defaultAccount.index) {
                 markDefault(deviceSessionId, selected, nowMillis)
             }
+            AccountResolution.Ready(session)
         }
-        val session = loadUserSession(selected.userId) ?: return AccountResolution.Missing
-        return AccountResolution.Ready(session)
     }
 
     /** Accounts on a live device session. Null when the device session is missing or expired. */
@@ -578,19 +579,18 @@ class AuthService(
         }
     }
 
-    private suspend fun loadUserSession(userId: UInt): UserSession? =
-        database.dbQuery {
-            (Users innerJoin Roles)
-                .selectAll()
-                .where { Users.id eq userId }
-                .singleOrNull()
-                ?.let { row ->
-                    UserSession(
-                        UserDTO(row[Users.id].value, row[Users.email], row[Users.roleId].value),
-                        row[Roles.permissions],
-                    )
-                }
-        }
+    /** [userId] のユーザーと権限を読む。トランザクション内で呼ぶこと。ユーザーがいなければ null。 */
+    private fun findUserSession(userId: UInt): UserSession? =
+        (Users innerJoin Roles)
+            .selectAll()
+            .where { Users.id eq userId }
+            .singleOrNull()
+            ?.let { row ->
+                UserSession(
+                    UserDTO(row[Users.id].value, row[Users.email], row[Users.roleId].value),
+                    row[Roles.permissions],
+                )
+            }
 }
 
 object PasswordHasher {

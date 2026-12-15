@@ -91,6 +91,7 @@ class UserService(
      * A device session that still has other accounts stays; an empty one is removed.
      */
     suspend fun delete(id: UInt) {
+        val nowMillis = System.currentTimeMillis()
         database.dbQuery {
             val deviceIds =
                 AccountSessions
@@ -112,13 +113,25 @@ class UserService(
                                 createdAt = row[AccountSessions.createdAt],
                                 expiresAt = row[AccountSessions.expiresAt],
                                 activatedAt = row[AccountSessions.activatedAt],
+                                requiresReauth = row[AccountSessions.requiresReauth],
                             )
                         }
                 if (remaining.isEmpty()) {
                     AccountSessions.deleteWhere { AccountSessions.deviceSessionId eq deviceId }
                     Sessions.deleteWhere { Sessions.sessionId eq deviceId }
                 } else {
-                    val next = remaining.defaultAccount() ?: continue
+                    // 既定アカウントには、そのまま使える枠だけを選ぶ（AuthService.logoutAccount と同じ条件）。
+                    // 再ログイン待ちの枠と期限切れの枠は一覧には残すが、既定にはしない。
+                    val next =
+                        remaining
+                            .filter { !it.requiresReauth && it.expiresAt > nowMillis }
+                            .defaultAccount()
+                    if (next == null) {
+                        Sessions.update({ Sessions.sessionId eq deviceId }) {
+                            it[userId] = null
+                        }
+                        continue
+                    }
                     val payload =
                         Sessions
                             .select(Sessions.session)
