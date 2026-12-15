@@ -26,6 +26,7 @@ ktor:
       - net.axcira.features.permissions.v1.PermissionRoutingKt.permissions
       - net.axcira.features.health.v1.HealthRoutingKt.health
       - net.axcira.features.version.v1.VersionRoutingKt.version
+      - net.axcira.features.feedback.v1.FeedbackRoutingKt.feedback
 
       # Production SPA (no-op when /app/static is absent — local keeps Scalar at /)
       - net.axcira.plugins.FrontendKt.configureFrontend

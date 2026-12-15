@@ -12,6 +12,7 @@ import type {
   CustomerDTO,
   CustomerList,
   CustomerOption,
+  FeedbackStatusResponse,
   HealthResponse,
   LoginResponse,
   Permission,
@@ -1094,5 +1095,12 @@ export const getVersionV1ResponseMock = (
     },
     null,
   ]),
+  ...overrideResponse,
+});
+
+export const getFeedbackStatusV1ResponseMock = (
+  overrideResponse: Partial<Extract<FeedbackStatusResponse, object>> = {},
+): FeedbackStatusResponse => ({
+  enabled: faker.datatype.boolean(),
   ...overrideResponse,
 });

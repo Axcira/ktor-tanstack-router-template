@@ -150,6 +150,12 @@ bun run orval:watch
 ヘルスチェックは `GET /api/v1/health` です（DB 疎通確認。失敗時は `503`）。
 デプロイ識別子は `GET /api/v1/version` です（ビルド時に焼き込んだ git コミットと、同梱されているフロントエンドの `version.json`。DB 非依存、認証不要）。
 
+### フィードバック（任意）
+
+モックを見ている人が、その場で気になる点を送るためのボタンです。本番ビルドにも入りますが、`FEEDBACK_DISCORD_WEBHOOK` が未設定・空・http(s) 以外のときは無効です。無効のあいだは `GET /api/v1/feedback/status` が `enabled: false` を返し、画面にもボタンは出ません。
+
+有効にすると右下に「気になる点をメモ」が出ます。本文は必須で、画像は4枚まで（ブラウザ側で WebP または JPEG に圧縮）。ページ URL、画面サイズ、スクロール位置、User-Agent を添えて `POST /api/v1/feedback` し、サーバが Discord の Webhook へ転送します。一覧や履歴は残しません。Webhook の URL はブラウザにもログにも出しません。同一アドレスからの送信は既定で1分あたり10回までです（`FEEDBACK_RATE_LIMIT_PER_MINUTE`）。アドレスは接続元です。リバースプロキシの背後に置くときは、そのプロキシの接続元アドレスを `FEEDBACK_TRUSTED_PROXIES` に書くと、`X-Forwarded-For` の先頭をアドレスに使います。未設定のときはヘッダを無視します。
+
 ### Root scripts (Bun workspace)
 
 プロジェクトルートから共通操作を実行できます。
