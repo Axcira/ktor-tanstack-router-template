@@ -1,4 +1,4 @@
-import { useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQueryClient } from "@tanstack/react-query";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { Check, Info, Loader2, Plus, Search, Shield, X } from "lucide-react";
 import { useState } from "react";
@@ -11,6 +11,7 @@ import {
 import type { RoleDTO } from "@/api/generated/schemas/roleDTO";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ROLE_OPTIONS_LIMIT } from "@/lib/role-options";
 import { selfQueryOptions } from "@/lib/self";
 import { notificationToastClass } from "@/lib/theme-tokens";
 import { cn } from "@/lib/utils";
@@ -28,16 +29,36 @@ function RolesPage() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 
-  const { data: rolesResponse, isLoading } = useGetRolesV1({
-    limit: limit.toString(),
-    offset: ((page - 1) * limit).toString(),
-  });
+  const [search, setSearch] = useState("");
+  const q = search.trim();
+
+  // 検索はページングより前にサーバー側で行う（取得済みの 1 ページだけを絞り込まない）
+  const { data: rolesResponse, isLoading } = useGetRolesV1(
+    {
+      limit: limit.toString(),
+      offset: ((page - 1) * limit).toString(),
+      ...(q ? { q } : {}),
+    },
+    // 検索やページ切り替えのたびに一覧が読み込み表示に戻らないよう、前の結果を表示したまま取得する
+    { query: { placeholderData: keepPreviousData } },
+  );
   const roles = rolesResponse?.data || [];
+  // 削除時の移行先候補は、表示中のページではなく全ロールから選べるようにする
+  const { data: allRolesResponse } = useGetRolesV1({
+    limit: ROLE_OPTIONS_LIMIT,
+    offset: "0",
+  });
+  const allRoles = allRolesResponse?.data || [];
+  const goToPage = (nextPage: number) => {
+    navigate({
+      to: "/permissions/roles",
+      search: { page: nextPage, limit },
+    }).then();
+  };
 
   const deleteRoleMutation = useDeleteRoleV1();
   const isDeleting = deleteRoleMutation.isPending;
 
-  const [search, setSearch] = useState("");
   const [roleToDelete, setRoleToDelete] = useState<RoleDTO | null>(null);
 
   const [notification, setNotification] = useState<{
@@ -108,12 +129,6 @@ function RolesPage() {
     }
   };
 
-  const filteredRoles = roles.filter(
-    (role) =>
-      role.name.toLowerCase().includes(search.toLowerCase()) ||
-      role.description.toLowerCase().includes(search.toLowerCase()),
-  );
-
   return (
     <div className="container mx-auto space-y-6 p-6">
       {notification && (
@@ -157,17 +172,21 @@ function RolesPage() {
             placeholder="ロール名や説明で検索..."
             className="pl-9"
             value={search}
-            onChange={(e) => setSearch(e.target.value)}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              if (page !== 1) goToPage(1);
+            }}
           />
         </div>
         <div className="flex gap-4 text-sm text-muted-foreground w-full md:w-auto justify-end">
           <span>
-            登録ロール数:{" "}
+            このページ:{" "}
             {isLoading ? (
               <Loader2 className="inline h-3 w-3 animate-spin ml-1" />
             ) : (
               <strong className="text-foreground">{roles.length}</strong>
-            )}
+            )}{" "}
+            件
           </span>
         </div>
       </div>
@@ -178,7 +197,7 @@ function RolesPage() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-2 gap-6">
-          {filteredRoles.map((role) => (
+          {roles.map((role) => (
             <RoleCard
               key={role.id}
               role={role}
@@ -194,9 +213,29 @@ function RolesPage() {
         roleToDelete={roleToDelete}
         onClose={() => setRoleToDelete(null)}
         onConfirm={executeDelete}
-        roles={roles}
+        roles={allRoles}
         isDeleting={isDeleting}
       />
+
+      <div className="flex items-center justify-end gap-2 border-t pt-4">
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => goToPage(Math.max(1, page - 1))}
+          disabled={page === 1 || isLoading}
+        >
+          前へ
+        </Button>
+        <div className="text-sm font-medium px-4">{page}</div>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => goToPage(page + 1)}
+          disabled={roles.length < limit || isLoading}
+        >
+          次へ
+        </Button>
+      </div>
     </div>
   );
 }

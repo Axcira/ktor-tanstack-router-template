@@ -61,7 +61,8 @@ fun Application.permissions() {
             }
             route("/roles") {
                 /**
-                 * Get all roles
+                 * Get roles ordered by id with pagination.
+                 * Optional q filters by name or description (case-insensitive substring) before pagination.
                  *
                  * OperationID: getRolesV1
                  */
@@ -71,7 +72,11 @@ fun Application.permissions() {
                             call.request.queryParameters["limit"]?.toIntOrNull() ?: 20,
                             call.request.queryParameters["offset"]?.toIntOrNull() ?: 0,
                         )
-                    val roles = permissionService.getAllRoles(pagination)
+                    val q =
+                        call.request.queryParameters["q"]
+                            ?.trim()
+                            ?.takeIf { it.isNotEmpty() }
+                    val roles = permissionService.getAllRoles(pagination, q)
                     call.respond(roles)
                 }
 

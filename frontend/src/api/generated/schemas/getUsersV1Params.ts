@@ -8,4 +8,6 @@
 export type GetUsersV1Params = {
   limit?: string;
   offset?: string;
+  q?: string;
+  roleId?: string;
 };

@@ -8,4 +8,5 @@
 export type GetRolesV1Params = {
   limit?: string;
   offset?: string;
+  q?: string;
 };

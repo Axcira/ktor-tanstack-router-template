@@ -4,10 +4,13 @@ import kotlinx.serialization.Serializable
 import net.axcira.*
 import net.axcira.db.Roles
 import net.axcira.db.Users
+import net.axcira.features.masters.containsIgnoreCase
 import net.axcira.plugins.Optional
 import net.axcira.plugins.dbQuery
+import org.jetbrains.exposed.v1.core.SortOrder
 import org.jetbrains.exposed.v1.core.eq
 import org.jetbrains.exposed.v1.core.inList
+import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.*
 import org.slf4j.LoggerFactory
 
@@ -66,11 +69,25 @@ class PermissionService(
 ) {
     private val log = LoggerFactory.getLogger(PermissionService::class.java)
 
-    suspend fun getAllRoles(pagination: Pagination): List<RoleDTO> =
+    /**
+     * ロール一覧を ID 順に返す。
+     * [q] を指定すると、ロール名または説明の部分一致（大文字小文字を区別しない）で絞り込む。
+     * 絞り込みはページングより前にサーバー側で行う。
+     */
+    suspend fun getAllRoles(
+        pagination: Pagination,
+        q: String? = null,
+    ): List<RoleDTO> =
         database.dbQuery {
-            Roles.selectAll().paginate(pagination).map {
-                RoleDTO(it[Roles.id].value, it[Roles.name], it[Roles.description], it[Roles.permissions])
-            }
+            Roles
+                .selectAll()
+                .apply {
+                    if (q != null) andWhere { containsIgnoreCase(Roles.name, q) or containsIgnoreCase(Roles.description, q) }
+                }.orderBy(Roles.id to SortOrder.ASC)
+                .paginate(pagination)
+                .map {
+                    RoleDTO(it[Roles.id].value, it[Roles.name], it[Roles.description], it[Roles.permissions])
+                }
         }
 
     suspend fun getRoleByName(name: String): RoleDTO? =
