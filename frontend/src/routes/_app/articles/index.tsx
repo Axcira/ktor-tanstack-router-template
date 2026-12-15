@@ -8,6 +8,7 @@ import { ChevronLeft, ChevronRight, Loader2, Plus } from "lucide-react";
 import { useListArticlesV1 } from "@/api/generated/default/default";
 import { Button, ButtonLink } from "@/components/ui/button";
 import { useAuthorize } from "@/hooks/useAuthorize";
+import { parsePageSearch } from "@/lib/search";
 
 const defaultArticlesSearch = {
   page: 1,
@@ -26,10 +27,8 @@ type ArticlesSearchInput = {
 
 export const Route = createFileRoute("/_app/articles/")({
   component: ArticlesListPage,
-  validateSearch: (search: ArticlesSearchInput): ArticlesSearch => ({
-    page: Number(search.page ?? defaultArticlesSearch.page),
-    limit: Number(search.limit ?? defaultArticlesSearch.limit),
-  }),
+  validateSearch: (search: ArticlesSearchInput): ArticlesSearch =>
+    parsePageSearch(search, defaultArticlesSearch),
 });
 
 function ArticlesListPage() {

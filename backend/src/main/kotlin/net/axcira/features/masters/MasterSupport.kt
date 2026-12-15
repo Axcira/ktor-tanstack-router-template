@@ -150,6 +150,7 @@ fun containsIgnoreCase(
 
 const val SORT_KEY_EXHAUSTED = "並び順の空きがありません。"
 const val TAG_NAME_TAKEN = "同じ名前のタグが既に存在します。"
+const val TAG_SORT_KEY_CONFLICT = "タグが同時に追加されたため保存できませんでした。もう一度お試しください。"
 
 class RequestConflictException(
     message: String,

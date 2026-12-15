@@ -17,6 +17,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { toast } from "@/components/ui/toast";
+import { apiErrorMessage } from "@/lib/api-error";
 
 interface DeleteArticleDialogProps {
   articleId: number;
@@ -47,7 +49,10 @@ export default function DeleteArticleDialog({
       onOpenChange(false);
       await navigate({ to: "/articles", replace: true });
     } catch (error) {
-      console.error("Failed to delete article:", error);
+      toast.add({
+        type: "error",
+        title: apiErrorMessage(error, "記事を削除できませんでした。"),
+      });
     } finally {
       setIsDeleting(false);
     }

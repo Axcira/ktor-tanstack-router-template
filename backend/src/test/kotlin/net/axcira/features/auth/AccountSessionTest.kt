@@ -307,6 +307,35 @@ class AccountSessionTest {
         }
 
     @Test
+    fun `deleting a user does not make a slot that must sign in again the default`() =
+        test { client ->
+            val victim = createUser("delete-default-victim@example.com", emptyList())
+            val locked = createUser("delete-default-locked@example.com", emptyList())
+            login(client, victim.email)
+            val last = login(client, locked.email, addAccount = true)
+            val deviceId = cookieValue(last)
+            val database: Database by application.dependencies
+            // 後からログインした locked の枠を再ログイン待ちにする。最終アクティブ時刻は locked の方が新しい。
+            database.dbQuery {
+                AccountSessions.update({
+                    (AccountSessions.deviceSessionId eq deviceId) and (AccountSessions.userId eq locked.id)
+                }) {
+                    it[requiresReauth] = true
+                }
+            }
+
+            UserService(database).delete(victim.id)
+
+            database.dbQuery {
+                val row = Sessions.selectAll().where { Sessions.sessionId eq deviceId }.single()
+                assertEquals(null, row[Sessions.userId])
+            }
+            val reauth = client.get("/api/v1/users/me") { header(ACCOUNT_INDEX_HEADER, "1") }
+            reauth.assertStatus(HttpStatusCode.Unauthorized)
+            assertEquals(ACCOUNT_REAUTH_REQUIRED, reauth.body<ErrorResponse>().code)
+        }
+
+    @Test
     fun `adding an account to a device session that is already gone does not start a second session`() =
         test { client ->
             val user = createUser("superseded@example.com", emptyList())
