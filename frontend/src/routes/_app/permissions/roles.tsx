@@ -5,6 +5,7 @@ import {
   type SearchSchemaInput,
 } from "@tanstack/react-router";
 import { checkPermission } from "@/lib/permissions";
+import { parsePageSearch } from "@/lib/search";
 
 const defaultRoleSearch = {
   page: 1,
@@ -33,8 +34,6 @@ export const Route = createFileRoute("/_app/permissions/roles")({
     }
   },
   component: () => <Outlet />,
-  validateSearch: (search: RoleSearchInput): RoleSearch => ({
-    page: Number(search.page ?? defaultRoleSearch.page),
-    limit: Number(search.limit ?? defaultRoleSearch.limit),
-  }),
+  validateSearch: (search: RoleSearchInput): RoleSearch =>
+    parsePageSearch(search, defaultRoleSearch),
 });

@@ -15,7 +15,9 @@ import type { ArticleDTO } from "@/api/generated/schemas";
 import LoadingSpinner from "@/components/LoadingSpinner";
 import NoPermission from "@/components/NoPermission";
 import { ButtonLink } from "@/components/ui/button";
+import { toast } from "@/components/ui/toast";
 import { useAuthorize } from "@/hooks/useAuthorize";
+import { apiErrorMessage } from "@/lib/api-error";
 import ArticleForm, { type ArticleFormValues } from "./-components/ArticleForm";
 
 export const Route = createFileRoute("/_app/articles/$articleId/edit")({
@@ -100,7 +102,10 @@ function ArticleEditForm({ article }: { article: ArticleDTO }) {
         params: { articleId: article.id.toString() },
       });
     } catch (error) {
-      console.error("Failed to update article:", error);
+      toast.add({
+        type: "error",
+        title: apiErrorMessage(error, "記事を保存できませんでした。"),
+      });
     }
   };
 
