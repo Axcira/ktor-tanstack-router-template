@@ -131,12 +131,14 @@ class CanIRoutingTest {
                     listOf(Permission.ManageRoles, Permission.CreateArticle),
                 )
                 val adminUser = login(admin, "role-admin@example.com", listOf(Permission.Administrator))
+                val readerRoleId = requireNotNull(readerUser.roleId)
+                val adminRoleId = requireNotNull(adminUser.roleId)
 
                 // Any authenticated user can list roles
                 reader.get("/api/v1/roles").assertStatus(HttpStatusCode.OK)
 
                 // Unprivileged user cannot read a single role, query permissions, or mutate roles
-                reader.get("/api/v1/roles/${readerUser.roleId}").assertStatus(HttpStatusCode.Forbidden)
+                reader.get("/api/v1/roles/$readerRoleId").assertStatus(HttpStatusCode.Forbidden)
                 reader.get("/api/v1/permissions?userid=${readerUser.id}").assertStatus(HttpStatusCode.Forbidden)
                 reader
                     .post("/api/v1/roles") {
@@ -176,24 +178,24 @@ class CanIRoutingTest {
                     }.assertStatus(HttpStatusCode.Forbidden)
 
                 // ManageRoles cannot modify or delete an existing higher-privilege role or fallback to it
-                val adminRoleBefore = admin.get("/api/v1/roles/${adminUser.roleId}").body<RoleDTO>()
+                val adminRoleBefore = admin.get("/api/v1/roles/$adminRoleId").body<RoleDTO>()
                 roleManager
-                    .patch("/api/v1/roles/${adminUser.roleId}") {
+                    .patch("/api/v1/roles/$adminRoleId") {
                         contentType(ContentType.Application.Json)
                         setBody("{\"description\":\"Hijacked description\"}")
                     }.assertStatus(HttpStatusCode.Forbidden)
                 roleManager
-                    .delete("/api/v1/roles/${adminUser.roleId}?fallbackRoleId=${readerUser.roleId}")
+                    .delete("/api/v1/roles/$adminRoleId?fallbackRoleId=$readerRoleId")
                     .assertStatus(HttpStatusCode.Forbidden)
                 roleManager
-                    .delete("/api/v1/roles/${created.id}?fallbackRoleId=${adminUser.roleId}")
+                    .delete("/api/v1/roles/${created.id}?fallbackRoleId=$adminRoleId")
                     .assertStatus(HttpStatusCode.Forbidden)
-                assertEquals(adminRoleBefore, admin.get("/api/v1/roles/${adminUser.roleId}").body<RoleDTO>())
+                assertEquals(adminRoleBefore, admin.get("/api/v1/roles/$adminRoleId").body<RoleDTO>())
                 roleManager.get("/api/v1/roles/${created.id}").assertStatus(HttpStatusCode.OK)
 
                 // Administrator can delete roles with any permission
                 admin
-                    .delete("/api/v1/roles/${created.id}?fallbackRoleId=${readerUser.roleId}")
+                    .delete("/api/v1/roles/${created.id}?fallbackRoleId=$readerRoleId")
                     .assertStatus(HttpStatusCode.NoContent)
             } finally {
                 roleManager.close()
@@ -210,19 +212,21 @@ class CanIRoutingTest {
                 val readerUser = login(reader, "hierarchy-reader@example.com", emptyList())
                 login(userManager, "hierarchy-manager@example.com", listOf(Permission.ManageUsers))
                 val adminUser = login(admin, "hierarchy-admin@example.com", listOf(Permission.Administrator))
+                val readerRoleId = requireNotNull(readerUser.roleId)
+                val adminRoleId = requireNotNull(adminUser.roleId)
 
                 // ManageUsers cannot create a user with an Administrator role
                 userManager
                     .post("/api/v1/users/create") {
                         contentType(ContentType.Application.Json)
-                        setBody(CreateUserInput("escalated@example.com", "password", adminUser.roleId!!))
+                        setBody(CreateUserInput("escalated@example.com", "password", adminRoleId))
                     }.assertStatus(HttpStatusCode.Forbidden)
 
                 // ManageUsers can create a user with an unprivileged role
                 userManager
                     .post("/api/v1/users/create") {
                         contentType(ContentType.Application.Json)
-                        setBody(CreateUserInput("allowed@example.com", "password", readerUser.roleId!!))
+                        setBody(CreateUserInput("allowed@example.com", "password", readerRoleId))
                     }.assertStatus(HttpStatusCode.Created)
 
                 // ManageUsers cannot update an existing Administrator user or assign Administrator roleId
@@ -234,7 +238,7 @@ class CanIRoutingTest {
                 userManager
                     .patch("/api/v1/users/update/${readerUser.id}") {
                         contentType(ContentType.Application.Json)
-                        setBody("{\"roleId\":${adminUser.roleId}}")
+                        setBody("{\"roleId\":$adminRoleId}")
                     }.assertStatus(HttpStatusCode.Forbidden)
             } finally {
                 userManager.close()

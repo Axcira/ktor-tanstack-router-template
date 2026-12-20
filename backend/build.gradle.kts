@@ -7,6 +7,7 @@ plugins {
     alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.exposed)
     alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
 }
 
 group = "net.axcira"
@@ -32,6 +33,23 @@ configurations[codegen.runtimeOnlyConfigurationName].extendsFrom(configurations.
 
 ktlint {
     version.set(libs.versions.ktlintEngine.get())
+}
+
+detekt {
+    buildUponDefaultConfig.set(true)
+    config.setFrom(files("config/detekt/detekt.yml"))
+    parallel.set(true)
+}
+
+// Light `detekt` is wired to `check` by default. Use compilation tasks so
+// type-resolution rules run for main, test, and the custom codegen source set.
+tasks.named("check") {
+    dependsOn("detektMain", "detektTest", "detektCodegen")
+    setDependsOn(
+        dependsOn.filterNot { dependency ->
+            dependency is TaskProvider<*> && dependency.name == "detekt"
+        },
+    )
 }
 
 dependencies {

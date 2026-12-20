@@ -1,0 +1,84 @@
+# Overrides on top of detekt 2.0.0-alpha.8 defaults (buildUponDefaultConfig = true).
+
+potential-bugs:
+  UnsafeCallOnNullableType:
+    active: true
+    excludes: []
+  UnsafeCast:
+    active: true
+  CastNullableToNonNullableType:
+    active: true
+  NullableToStringCall:
+    active: true
+  IgnoredReturnValue:
+    active: true
+
+standard-library:
+  DontDowncastCollectionTypes:
+    active: true
+
+exceptions:
+  TooGenericExceptionCaught:
+    active: true
+    excludes: []
+  SwallowedException:
+    active: true
+  TooGenericExceptionThrown:
+    active: true
+  ThrowingExceptionsWithoutMessageOrCause:
+    active: true
+    excludes: []
+
+coroutines:
+  GlobalCoroutineUsage:
+    active: true
+  InjectDispatcher:
+    active: false
+  SleepInsteadOfDelay:
+    active: true
+  RedundantSuspendModifier:
+    active: true
+
+naming:
+  MatchingDeclarationName:
+    active: false
+
+style:
+  ForbiddenMethodCall:
+    active: true
+    excludes: ['**/codegen/**']
+    methods:
+      - reason: 'print does not allow you to configure the output stream. Use a logger instead.'
+        value: 'kotlin.io.print'
+      - reason: 'println does not allow you to configure the output stream. Use a logger instead.'
+        value: 'kotlin.io.println'
+  MagicNumber:
+    active: true
+  MaxLineLength:
+    active: false
+  WildcardImport:
+    active: false
+  ReturnCount:
+    active: false
+  ThrowsCount:
+    active: false
+  StringShouldBeRawString:
+    active: false
+  LoopWithTooManyJumpStatements:
+    active: false
+
+complexity:
+  LongMethod:
+    active: false
+  TooManyFunctions:
+    active: false
+  CyclomaticComplexMethod:
+    active: false
+  CognitiveComplexMethod:
+    active: false
+  LongParameterList:
+    active: false
+  NestedBlockDepth:
+    active: false
+  LargeClass:
+    excludes: ['**/test/**']

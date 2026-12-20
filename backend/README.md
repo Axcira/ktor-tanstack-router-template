@@ -9,7 +9,8 @@ From the repository root:
 ```bash
 bun run backend:dev       # ./gradlew run (auto-reload)
 bun run backend:test      # requires Docker/Podman (Testcontainers)
-bun run backend:check
+bun run backend:check     # test + ktlintCheck + detekt
+bun run backend:lint      # detektMain + detektTest + detektCodegen
 bun run generate:openapi
 ```
 
@@ -18,6 +19,7 @@ Or from this directory:
 ```bash
 ./gradlew run
 ./gradlew test
+./gradlew detektMain detektTest detektCodegen
 ./gradlew shadowJar
 ./gradlew prepareDockerImageContext
 ./gradlew generateOpenApiJson

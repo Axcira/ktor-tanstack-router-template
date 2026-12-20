@@ -56,6 +56,6 @@ When you create, change or delete any backend Service or frontend pages, load `s
 ## Verify
 
 Check the surface you changed:
-- Backend: `bun run backend:check` (requires Docker)
+- Backend: `bun run backend:check` (requires Docker; runs test, ktlintCheck, and detekt)
 - Frontend: `bun run frontend:check && bun run frontend:typecheck && bun run frontend:test`
 - API / OpenAPI: `bun run generate:client`, then `cd frontend && bun run orval:drift` (see `.agents/skills/regenerate-api-client/SKILL.md`; does not need Docker/DB)

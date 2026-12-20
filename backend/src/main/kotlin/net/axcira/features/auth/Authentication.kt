@@ -24,6 +24,7 @@ import org.jetbrains.exposed.v1.core.lessEq
 import org.jetbrains.exposed.v1.core.or
 import org.jetbrains.exposed.v1.jdbc.*
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.milliseconds
 import io.ktor.server.sessions.Sessions as KtorSessions
 
 /** Cookie that holds only the device session id. */
@@ -45,6 +46,9 @@ const val MAX_ACCOUNTS_PER_DEVICE = 10
  * Account sessions store the same lifetime in milliseconds.
  */
 val SESSION_MAX_AGE_SECONDS: Long = 7.days.inWholeSeconds
+
+/** Stay under the 65,535 JDBC bind-parameter limit when deleting expired sessions. */
+private const val EXPIRED_SESSION_DELETE_CHUNK = 10_000
 
 val AccountIndexInvalidKey = AttributeKey<Boolean>("AccountIndexInvalid")
 val AccountReauthRequiredKey = AttributeKey<Boolean>("AccountReauthRequired")
@@ -131,7 +135,7 @@ data class AccountSummary(
 class DatabaseSessionStorage(
     private val database: Database,
     private val maxAgeSeconds: Long = SESSION_MAX_AGE_SECONDS,
-    private val clockEpochSeconds: () -> Long = { System.currentTimeMillis() / 1000 },
+    private val clockEpochSeconds: () -> Long = { System.currentTimeMillis().milliseconds.inWholeSeconds },
 ) : SessionStorage {
     override suspend fun invalidate(id: String) {
         database.dbQuery {
@@ -166,7 +170,7 @@ class DatabaseSessionStorage(
     ) {
         val now = clockEpochSeconds()
         val expiresAtEpochSeconds = now + maxAgeSeconds
-        val device = runCatching { sessionJson.decodeFromString(DeviceSession.serializer(), value) }.getOrNull()
+        val device = runCatching { sessionJson.decodeFromString<DeviceSession>(value) }.getOrNull()
         database.dbQuery {
             val expiredIds =
                 Sessions
@@ -174,7 +178,7 @@ class DatabaseSessionStorage(
                     .where { Sessions.expiresAt.isNull() or (Sessions.expiresAt lessEq now) }
                     .map { it[sessionId] }
             // One statement cannot bind more than 65,535 JDBC parameters. An empty list deletes nothing.
-            expiredIds.chunked(10_000).forEach { batch ->
+            expiredIds.chunked(EXPIRED_SESSION_DELETE_CHUNK).forEach { batch ->
                 AccountSessions.deleteWhere { AccountSessions.deviceSessionId inList batch }
                 Sessions.deleteWhere { sessionId inList batch }
             }
@@ -278,10 +282,10 @@ fun Application.configureAuthentication() {
 }
 
 internal fun sessionUserId(payload: String): UInt? {
-    runCatching { sessionJson.decodeFromString(UserSession.serializer(), payload).user.id }
+    runCatching { sessionJson.decodeFromString<UserSession>(payload).user.id }
         .getOrNull()
         ?.let { return it }
-    runCatching { sessionJson.decodeFromString(DeviceSession.serializer(), payload).defaultUserId }
+    runCatching { sessionJson.decodeFromString<DeviceSession>(payload).defaultUserId }
         .getOrNull()
         ?.let { return it }
     return sessionUserIdPattern

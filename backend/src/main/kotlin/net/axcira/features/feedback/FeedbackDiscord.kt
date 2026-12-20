@@ -10,9 +10,11 @@ import io.ktor.client.request.setBody
 import io.ktor.client.statement.bodyAsText
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.time.Instant
+import kotlin.time.Duration.Companion.seconds
 
 internal val discordJson =
     Json {
@@ -44,7 +46,8 @@ internal data class DiscordEmbed(
 
 @Serializable
 internal data class DiscordWebhookPayload(
-    val allowed_mentions: DiscordAllowedMentions = DiscordAllowedMentions(),
+    @SerialName("allowed_mentions")
+    val allowedMentions: DiscordAllowedMentions = DiscordAllowedMentions(),
     val embeds: List<DiscordEmbed>,
 )
 
@@ -52,9 +55,9 @@ internal fun createFeedbackHttpClient(): HttpClient =
     HttpClient(CIO) {
         expectSuccess = false
         install(HttpTimeout) {
-            connectTimeoutMillis = 5_000
-            requestTimeoutMillis = 20_000
-            socketTimeoutMillis = 20_000
+            connectTimeoutMillis = DISCORD_CONNECT_TIMEOUT.inWholeMilliseconds
+            requestTimeoutMillis = DISCORD_REQUEST_TIMEOUT.inWholeMilliseconds
+            socketTimeoutMillis = DISCORD_REQUEST_TIMEOUT.inWholeMilliseconds
         }
     }
 
@@ -192,30 +195,26 @@ internal fun imageKind(
     return sniffed
 }
 
-private fun sniffImage(bytes: ByteArray): String? {
-    if (bytes.size >= 3 &&
-        bytes[0] == 0xFF.toByte() &&
-        bytes[1] == 0xD8.toByte() &&
-        bytes[2] == 0xFF.toByte()
-    ) {
-        return "image/jpeg"
+private fun sniffImage(bytes: ByteArray): String? =
+    when {
+        isJpeg(bytes) -> "image/jpeg"
+        isPng(bytes) -> "image/png"
+        isWebp(bytes) -> "image/webp"
+        else -> null
     }
-    if (bytes.size >= 8 &&
-        bytes[0] == 0x89.toByte() &&
-        bytes[1] == 0x50.toByte() &&
-        bytes[2] == 0x4E.toByte() &&
-        bytes[3] == 0x47.toByte()
-    ) {
-        return "image/png"
-    }
-    if (bytes.size >= 12 &&
-        bytes.copyOfRange(0, 4).contentEquals(RIFF) &&
-        bytes.copyOfRange(8, 12).contentEquals(WEBP)
-    ) {
-        return "image/webp"
-    }
-    return null
-}
+
+private fun isJpeg(bytes: ByteArray): Boolean =
+    bytes.size >= JPEG_SIGNATURE.size &&
+        bytes.copyOfRange(0, JPEG_SIGNATURE.size).contentEquals(JPEG_SIGNATURE)
+
+private fun isPng(bytes: ByteArray): Boolean =
+    bytes.size >= PNG_MIN_HEADER_SIZE &&
+        bytes.copyOfRange(0, PNG_SIGNATURE.size).contentEquals(PNG_SIGNATURE)
+
+private fun isWebp(bytes: ByteArray): Boolean =
+    bytes.size >= WEBP_HEADER_SIZE &&
+        bytes.copyOfRange(0, RIFF_TAG_SIZE).contentEquals(RIFF) &&
+        bytes.copyOfRange(WEBP_TAG_OFFSET, WEBP_HEADER_SIZE).contentEquals(WEBP)
 
 /** Null means the part omitted a content type. A non-image type returns a sentinel that fails the match. */
 private fun normalizeImageType(raw: String?): String? {
@@ -228,6 +227,15 @@ private fun normalizeImageType(raw: String?): String? {
     }
 }
 
+private val DISCORD_CONNECT_TIMEOUT = 5.seconds
+private val DISCORD_REQUEST_TIMEOUT = 20.seconds
+private val JPEG_SIGNATURE = byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte())
+private const val PNG_MIN_HEADER_SIZE = 8
+private val PNG_SIGNATURE =
+    byteArrayOf(0x89.toByte(), 0x50.toByte(), 0x4E.toByte(), 0x47.toByte())
+private const val WEBP_HEADER_SIZE = 12
+private const val RIFF_TAG_SIZE = 4
+private const val WEBP_TAG_OFFSET = 8
 private val RIFF = "RIFF".toByteArray(Charsets.US_ASCII)
 private val WEBP = "WEBP".toByteArray(Charsets.US_ASCII)
 private const val REJECTED_TYPE = "rejected"
