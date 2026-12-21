@@ -2,7 +2,9 @@ package net.axcira.features.auth
 
 import de.mkammerer.argon2.Argon2Factory
 import io.ktor.util.generateNonceSuspend
-import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import net.axcira.db.AccountSessions
 import net.axcira.db.Roles
 import net.axcira.db.Sessions
@@ -10,19 +12,10 @@ import net.axcira.db.Users
 import net.axcira.features.users.UserDTO
 import net.axcira.isDevelopment
 import net.axcira.plugins.dbQuery
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.isNull
-import org.jetbrains.exposed.v1.core.lessEq
-import org.jetbrains.exposed.v1.core.neq
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
 import org.slf4j.LoggerFactory
+import kotlin.text.toCharArray
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
@@ -89,6 +82,8 @@ suspend fun <T> minWait(
     }
     return result.getOrThrow()
 }
+
+private fun Query.acquireLock() = this.forUpdate().count()
 
 class AuthService(
     private val database: Database,
@@ -289,7 +284,10 @@ class AuthService(
                     }
                 index = already.index
             } else if (existing.size >= MAX_ACCOUNTS_PER_DEVICE) {
-                log.warn("Rejected adding account for user id=$userId; device session already has $MAX_ACCOUNTS_PER_DEVICE accounts")
+                log.warn(
+                    "Rejected adding account for user id=$userId; " +
+                        "device session already has $MAX_ACCOUNTS_PER_DEVICE accounts",
+                )
                 return@dbQuery AccountPlan.LimitReached
             } else {
                 val used = existing.map { it.index }.toSet()
@@ -423,8 +421,7 @@ class AuthService(
             Sessions
                 .selectAll()
                 .where { Sessions.sessionId eq deviceSessionId }
-                .forUpdate()
-                .singleOrNull()
+                .acquireLock()
             if (!deviceSessionLive(deviceSessionId, nowMillis.milliseconds.inWholeSeconds)) {
                 return@dbQuery LogoutAccountResult.Unauthenticated
             }
@@ -475,16 +472,14 @@ class AuthService(
             Sessions
                 .select(Sessions.sessionId)
                 .where { Sessions.sessionId inList deviceIds }
-                .forUpdate()
-                .toList()
+                .acquireLock()
         }
         // Wait for a login that already snapshotted these rows. The update is a later statement,
         // so it also flags the device session that login inserts before this one resumes.
         AccountSessions
             .select(AccountSessions.id)
             .where { ownedAndActive() }
-            .forUpdate()
-            .toList()
+            .acquireLock()
         AccountSessions.update({ ownedAndActive() }) {
             it[requiresReauth] = true
         }
