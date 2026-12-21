@@ -9,3 +9,6 @@ lefthook-local.yml
 
 # Local Docker image context (CI artifact layout)
 image-context/
+
+# IDE settings (IntelliJ IDEA)
+.idea/

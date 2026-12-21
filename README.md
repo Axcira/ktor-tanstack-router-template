@@ -77,8 +77,6 @@ bun install
 ## 2. Start the project
 
 このプロジェクトはモノレポ構成になっています。以下の手順でローカル環境を立ち上げてください。
-なお、IntelliJ IDEAを使用している場合、 "Development" と書かれた複合実行構成を起動してください。
-VSCodeなど、他のエディターを使用している場合は、以下の手順に従ってください。
 
 ### Fast path — one command
 
