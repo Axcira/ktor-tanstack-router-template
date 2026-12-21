@@ -32,6 +32,7 @@ import type {
   TagMasterList,
   UserDTO,
   UserSession,
+  VersionIdentity,
   VersionResponse,
 } from "../schemas";
 
@@ -1079,6 +1080,18 @@ export const getHealthV1ResponseMock = (
   ...overrideResponse,
 });
 
+export const getVersionV1ResponseVersionIdentityMock = (
+  overrideResponse: Partial<VersionIdentity> = {},
+): VersionIdentity => ({
+  ...{
+    commit: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    commitShort: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    builtAt: faker.string.alpha({ length: { min: 10, max: 20 } }),
+    dirty: faker.datatype.boolean(),
+  },
+  ...overrideResponse,
+});
+
 export const getVersionV1ResponseMock = (
   overrideResponse: Partial<Extract<VersionResponse, object>> = {},
 ): VersionResponse => ({
@@ -1087,12 +1100,7 @@ export const getVersionV1ResponseMock = (
   builtAt: faker.string.alpha({ length: { min: 10, max: 20 } }),
   dirty: faker.datatype.boolean(),
   frontend: faker.helpers.arrayElement([
-    {
-      commit: faker.string.alpha({ length: { min: 10, max: 20 } }),
-      commitShort: faker.string.alpha({ length: { min: 10, max: 20 } }),
-      builtAt: faker.string.alpha({ length: { min: 10, max: 20 } }),
-      dirty: faker.datatype.boolean(),
-    },
+    { ...getVersionV1ResponseVersionIdentityMock() },
     null,
   ]),
   ...overrideResponse,

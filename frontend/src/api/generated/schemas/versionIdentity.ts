@@ -5,12 +5,9 @@
  * OpenAPI spec version: 1.0
  */
 
-/**
- * @nullable
- */
-export type VersionIdentity = {
+export interface VersionIdentity {
   commit: string;
   commitShort: string;
   builtAt: string;
   dirty: boolean;
-} | null;
+}
