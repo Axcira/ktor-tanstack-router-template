@@ -1207,8 +1207,7 @@ export type ForceChangePasswordV1MutationResult = NonNullable<
   Awaited<ReturnType<typeof forceChangePasswordV1>>
 >;
 export type ForceChangePasswordV1MutationBody =
-  | ForceChangePasswordRequest
-  | undefined;
+  ForceChangePasswordRequest | undefined;
 export type ForceChangePasswordV1MutationError = ErrorType<string>;
 export type ForceChangePasswordV1MutationVariables = {
   id: string;

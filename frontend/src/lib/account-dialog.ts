@@ -4,8 +4,7 @@ import type { AccountSummary } from "@/api/generated/schemas/accountSummary";
 export const LAST_USABLE_AUTHUSER_KEY = "last-usable-authuser";
 
 export type AccountDialogRequest =
-  | { mode: "add" }
-  | { mode: "reauth"; email: string; index: number };
+  { mode: "add" } | { mode: "reauth"; email: string; index: number };
 
 let request: AccountDialogRequest | null = null;
 const listeners = new Set<() => void>();
