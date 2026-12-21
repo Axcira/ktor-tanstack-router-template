@@ -20,6 +20,9 @@ application {
 
 kotlin {
     jvmToolchain(25)
+    compilerOptions {
+        allWarningsAsErrors.set(true)
+    }
 }
 
 // OpenAPI file export needs TestApplication; keep test-host off the production classpath.
