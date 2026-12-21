@@ -8,6 +8,9 @@ import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
 import org.jetbrains.exposed.v1.jdbc.transactions.suspendTransaction
+import org.slf4j.LoggerFactory
+
+private val log = LoggerFactory.getLogger("Databases")
 
 val skipDatabase = System.getenv("SKIP_DATABASE") == "true"
 val host = System.getenv("DB_HOST") ?: "localhost"
@@ -94,10 +97,12 @@ fun closeDatabase() {
         currentDatabase?.let { db ->
             currentDatabase = null
             runCatching { TransactionManager.closeAndUnregister(db) }
+                .onFailure { e -> log.warn("Failed to close and unregister database", e) }
         }
         currentDataSource?.let { ds ->
             currentDataSource = null
             runCatching { ds.close() }
+                .onFailure { e -> log.warn("Failed to close data source", e) }
         }
     }
 }

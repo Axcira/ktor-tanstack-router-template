@@ -83,7 +83,9 @@ suspend fun <T> minWait(
     return result.getOrThrow()
 }
 
-private fun Query.acquireLock() = this.forUpdate().count()
+private fun Query.acquireLock() {
+    forUpdate().forEach { _ -> }
+}
 
 class AuthService(
     private val database: Database,
