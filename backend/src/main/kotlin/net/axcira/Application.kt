@@ -44,9 +44,10 @@ fun Application.apiRouting(
     block: Route.() -> Unit,
 ) {
     val path =
-        route?.let {
-            if (it.startsWith("/")) it else "/$it"
-        } ?: ""
+        route
+            ?.let {
+                if (it.startsWith("/")) it else "/$it"
+            }.orEmpty()
     routing {
         route("/api/v$version$path") {
             block()

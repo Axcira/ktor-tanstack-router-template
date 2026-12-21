@@ -143,9 +143,8 @@ class UserService(
                     val updatedPayload =
                         payload?.let { raw ->
                             runCatching {
-                                val device = sessionJson.decodeFromString(DeviceSession.serializer(), raw)
+                                val device = sessionJson.decodeFromString<DeviceSession>(raw)
                                 sessionJson.encodeToString(
-                                    DeviceSession.serializer(),
                                     device.copy(defaultUserId = next.userId),
                                 )
                             }.getOrDefault(raw)

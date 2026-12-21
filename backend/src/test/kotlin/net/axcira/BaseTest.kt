@@ -17,9 +17,12 @@ import net.axcira.plugins.truncateAllTables
 import org.flywaydb.core.Flyway
 import org.jetbrains.exposed.v1.jdbc.Database
 import org.jetbrains.exposed.v1.jdbc.transactions.TransactionManager
+import org.slf4j.LoggerFactory
 import org.testcontainers.containers.PostgreSQLContainer
 import java.time.Duration
 import kotlin.test.assertEquals
+
+private val log = LoggerFactory.getLogger("BaseTest")
 
 /**
  * Receiver for [test] blocks. Exposes the shared application and a per-test [client]
@@ -79,6 +82,7 @@ private fun sharedTestJdbc(): TestJdbc {
         Runtime.getRuntime().addShutdownHook(
             Thread {
                 runCatching { container.stop() }
+                    .onFailure { e -> log.warn("Failed to stop test Postgres container", e) }
             },
         )
 
@@ -130,6 +134,7 @@ private val testDataSource: HikariDataSource by lazy {
         Runtime.getRuntime().addShutdownHook(
             Thread {
                 runCatching { ds.close() }
+                    .onFailure { e -> log.warn("Failed to close test data source", e) }
             },
         )
     }
@@ -145,6 +150,7 @@ val database: Database by lazy {
         Runtime.getRuntime().addShutdownHook(
             Thread {
                 runCatching { TransactionManager.closeAndUnregister(db) }
+                    .onFailure { e -> log.warn("Failed to close and unregister test database", e) }
             },
         )
     }

@@ -10,6 +10,7 @@ flyway = "13.14.0"
 testcontainers = "1.21.4"
 ktlint = "15.0.1"
 ktlintEngine = "1.8.0"
+detekt = "2.0.0-alpha.8"
 
 [libraries]
 exposed-core = { module = "org.jetbrains.exposed:exposed-core", version.ref = "exposed" }
@@ -33,3 +34,4 @@ kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
 kotlin-serialization = { id = "org.jetbrains.kotlin.plugin.serialization", version.ref = "kotlin" }
 exposed = { id = "org.jetbrains.exposed.plugin", version.ref = "exposed" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlint" }
+detekt = { id = "dev.detekt", version.ref = "detekt" }

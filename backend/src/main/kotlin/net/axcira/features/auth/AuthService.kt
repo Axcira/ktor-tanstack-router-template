@@ -2,7 +2,9 @@ package net.axcira.features.auth
 
 import de.mkammerer.argon2.Argon2Factory
 import io.ktor.util.generateNonceSuspend
-import kotlinx.coroutines.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
 import net.axcira.db.AccountSessions
 import net.axcira.db.Roles
 import net.axcira.db.Sessions
@@ -10,20 +12,12 @@ import net.axcira.db.Users
 import net.axcira.features.users.UserDTO
 import net.axcira.isDevelopment
 import net.axcira.plugins.dbQuery
-import org.jetbrains.exposed.v1.core.and
-import org.jetbrains.exposed.v1.core.eq
-import org.jetbrains.exposed.v1.core.inList
-import org.jetbrains.exposed.v1.core.isNull
-import org.jetbrains.exposed.v1.core.lessEq
-import org.jetbrains.exposed.v1.core.neq
-import org.jetbrains.exposed.v1.jdbc.Database
-import org.jetbrains.exposed.v1.jdbc.deleteWhere
-import org.jetbrains.exposed.v1.jdbc.insert
-import org.jetbrains.exposed.v1.jdbc.select
-import org.jetbrains.exposed.v1.jdbc.selectAll
-import org.jetbrains.exposed.v1.jdbc.update
+import org.jetbrains.exposed.v1.core.*
+import org.jetbrains.exposed.v1.jdbc.*
 import org.slf4j.LoggerFactory
+import kotlin.text.toCharArray
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.measureTime
 
@@ -87,6 +81,10 @@ suspend fun <T> minWait(
         delay(duration - elapsedTime)
     }
     return result.getOrThrow()
+}
+
+private fun Query.acquireLock() {
+    forUpdate().forEach { _ -> }
 }
 
 class AuthService(
@@ -246,7 +244,7 @@ class AuthService(
         nowMillis: Long = System.currentTimeMillis(),
     ): AccountPlan {
         val newSessionId = generateNonceSuspend()
-        val expiresAt = nowMillis + SESSION_MAX_AGE_SECONDS * 1000
+        val expiresAt = nowMillis + SESSION_MAX_AGE_SECONDS.seconds.inWholeMilliseconds
         return database.dbQuery {
             val existing =
                 if (deviceSessionId == null) {
@@ -263,7 +261,7 @@ class AuthService(
                         emptyList()
                     } else {
                         val sessionExpiresAt = locked[Sessions.expiresAt]
-                        val live = sessionExpiresAt != null && sessionExpiresAt > nowMillis / 1000
+                        val live = sessionExpiresAt != null && sessionExpiresAt > nowMillis.milliseconds.inWholeSeconds
                         val accounts =
                             if (addAccount && live) {
                                 activeAccounts(deviceSessionId, nowMillis)
@@ -288,7 +286,10 @@ class AuthService(
                     }
                 index = already.index
             } else if (existing.size >= MAX_ACCOUNTS_PER_DEVICE) {
-                log.warn("Rejected adding account for user id=$userId; device session already has $MAX_ACCOUNTS_PER_DEVICE accounts")
+                log.warn(
+                    "Rejected adding account for user id=$userId; " +
+                        "device session already has $MAX_ACCOUNTS_PER_DEVICE accounts",
+                )
                 return@dbQuery AccountPlan.LimitReached
             } else {
                 val used = existing.map { it.index }.toSet()
@@ -314,7 +315,7 @@ class AuthService(
                 it[sessionId] = newSessionId
                 it[session] = "{}"
                 it[Sessions.userId] = userId
-                it[Sessions.expiresAt] = nowMillis / 1000 + SESSION_MAX_AGE_SECONDS
+                it[Sessions.expiresAt] = nowMillis.milliseconds.inWholeSeconds + SESSION_MAX_AGE_SECONDS
             }
             accounts.forEach { account ->
                 AccountSessions.insert {
@@ -346,7 +347,9 @@ class AuthService(
         // 枠の読み取り、ユーザーの存在確認、既定の切り替えを 1 つのトランザクションで行う。
         // 別々に確定させると、ユーザー削除と競合したときに存在しないユーザーを既定にしうる。
         return database.dbQuery {
-            if (!deviceSessionLive(deviceSessionId, nowMillis / 1000)) return@dbQuery AccountResolution.Missing
+            if (!deviceSessionLive(deviceSessionId, nowMillis.milliseconds.inWholeSeconds)) {
+                return@dbQuery AccountResolution.Missing
+            }
             val accounts = activeAccounts(deviceSessionId, nowMillis)
             if (accounts.isEmpty()) return@dbQuery AccountResolution.Missing
             val usable = accounts.filter { !it.requiresReauth }
@@ -376,7 +379,7 @@ class AuthService(
     suspend fun listAccounts(deviceSessionId: String): List<AccountSummary>? {
         val nowMillis = System.currentTimeMillis()
         return database.dbQuery {
-            if (!deviceSessionLive(deviceSessionId, nowMillis / 1000)) return@dbQuery null
+            if (!deviceSessionLive(deviceSessionId, nowMillis.milliseconds.inWholeSeconds)) return@dbQuery null
             val accounts = activeAccounts(deviceSessionId, nowMillis)
             val defaultIndex = accounts.filter { !it.requiresReauth }.defaultAccount()?.index
             accounts
@@ -404,7 +407,7 @@ class AuthService(
     suspend fun hasActiveAccounts(deviceSessionId: String): Boolean {
         val nowMillis = System.currentTimeMillis()
         return database.dbQuery {
-            if (!deviceSessionLive(deviceSessionId, nowMillis / 1000)) return@dbQuery false
+            if (!deviceSessionLive(deviceSessionId, nowMillis.milliseconds.inWholeSeconds)) return@dbQuery false
             activeAccounts(deviceSessionId, nowMillis).isNotEmpty()
         }
     }
@@ -420,9 +423,8 @@ class AuthService(
             Sessions
                 .selectAll()
                 .where { Sessions.sessionId eq deviceSessionId }
-                .forUpdate()
-                .singleOrNull()
-            if (!deviceSessionLive(deviceSessionId, nowMillis / 1000)) {
+                .acquireLock()
+            if (!deviceSessionLive(deviceSessionId, nowMillis.milliseconds.inWholeSeconds)) {
                 return@dbQuery LogoutAccountResult.Unauthenticated
             }
             val updated =
@@ -447,11 +449,10 @@ class AuthService(
         }
     }
 
-    private suspend fun revokeAccountSessions(
+    private fun revokeAccountSessions(
         userId: UInt,
         keepDeviceSessionId: String?,
     ) {
-        val now = System.currentTimeMillis()
         val ownedAndActive = {
             val owned = AccountSessions.userId eq userId
             val active = AccountSessions.revokedAt.isNull()
@@ -473,16 +474,14 @@ class AuthService(
             Sessions
                 .select(Sessions.sessionId)
                 .where { Sessions.sessionId inList deviceIds }
-                .forUpdate()
-                .toList()
+                .acquireLock()
         }
         // Wait for a login that already snapshotted these rows. The update is a later statement,
         // so it also flags the device session that login inserts before this one resumes.
         AccountSessions
             .select(AccountSessions.id)
             .where { ownedAndActive() }
-            .forUpdate()
-            .toList()
+            .acquireLock()
         AccountSessions.update({ ownedAndActive() }) {
             it[requiresReauth] = true
         }
@@ -494,8 +493,8 @@ class AuthService(
      */
     private fun awaitTestPause(key: String) {
         val pair = System.getProperties()[key] as? Array<*> ?: return
-        val entered = pair[0] as java.util.concurrent.CountDownLatch
-        val resume = pair[1] as java.util.concurrent.CountDownLatch
+        val entered = pair[0] as? java.util.concurrent.CountDownLatch ?: error("test pause entered latch missing")
+        val resume = pair[1] as? java.util.concurrent.CountDownLatch ?: error("test pause resume latch missing")
         entered.countDown()
         resume.await()
     }
@@ -569,8 +568,8 @@ class AuthService(
         val updatedPayload =
             payload?.let { raw ->
                 runCatching {
-                    val device = sessionJson.decodeFromString(DeviceSession.serializer(), raw)
-                    sessionJson.encodeToString(DeviceSession.serializer(), device.copy(defaultUserId = account.userId))
+                    val device = sessionJson.decodeFromString<DeviceSession>(raw)
+                    sessionJson.encodeToString(device.copy(defaultUserId = account.userId))
                 }.getOrDefault(raw)
             }
         Sessions.update({ Sessions.sessionId eq deviceSessionId }) {
@@ -594,18 +593,20 @@ class AuthService(
 }
 
 object PasswordHasher {
+    private const val MIN_PRODUCTION_ITERATIONS = 16
+    private const val MIN_PRODUCTION_MEMORY_KIB = 65_536
     private val log = LoggerFactory.getLogger(PasswordHasher::class.java)
     private val argon2 = Argon2Factory.create(Argon2Factory.Argon2Types.ARGON2id)
     private val pepper: String by lazy { resolvePepper() }
 
     // Defaults are production-grade Argon2id. Override via env for tests/local DX.
     // argon2-jvm signature: hash(iterations, memoryKiB, parallelism, password)
-    private val iterations = envInt("ARGON2_ITERATIONS", 16)
-    private val memoryKiB = envInt("ARGON2_MEMORY_KIB", 65_536)
+    private val iterations = envInt("ARGON2_ITERATIONS", MIN_PRODUCTION_ITERATIONS)
+    private val memoryKiB = envInt("ARGON2_MEMORY_KIB", MIN_PRODUCTION_MEMORY_KIB)
     private val parallelism = envInt("ARGON2_PARALLELISM", 1)
 
     init {
-        if (iterations < 16 || memoryKiB < 65_536) {
+        if (iterations < MIN_PRODUCTION_ITERATIONS || memoryKiB < MIN_PRODUCTION_MEMORY_KIB) {
             log.warn(
                 "Using reduced Argon2 parameters: iterations={}, memoryKiB={}, parallelism={}",
                 iterations,
@@ -629,7 +630,7 @@ object PasswordHasher {
             log.warn("No SECRET environment variable set. Using 'secret' as default in development mode.")
             "secret"
         } else {
-            throw IllegalStateException("No SECRET environment variable set.")
+            error("No SECRET environment variable set.")
         }
 
     /**

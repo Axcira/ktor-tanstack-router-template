@@ -71,21 +71,19 @@ object FractionalIndex {
         a: String,
         b: String?,
     ): String {
-        if (b != null && a >= b) throw IllegalArgumentException("$a >= $b")
-        if (a.lastOrNull() == zero || (b != null && b.last() == zero)) {
-            throw IllegalArgumentException("trailing zero")
-        }
+        require(b == null || a < b) { "$a >= ${b ?: "null"}" }
+        require(a.lastOrNull() != zero && (b == null || b.last() != zero)) { "trailing zero" }
         if (b != null) {
             var n = 0
             while ((if (n < a.length) a[n] else zero) == b.getOrNull(n)) n++
             if (n > 0) return b.substring(0, n) + midpoint(a.substring(n.coerceAtMost(a.length)), b.substring(n))
         }
-        val digitA = if (a.isEmpty()) 0 else DIGITS.indexOf(a[0]).also { if (it < 0) throw IllegalArgumentException("invalid digit") }
+        val digitA = if (a.isEmpty()) 0 else DIGITS.indexOf(a[0]).also { require(it >= 0) { "invalid digit" } }
         val digitB =
             if (b == null) {
                 DIGITS.length
             } else {
-                DIGITS.indexOf(b[0]).also { if (it < 0) throw IllegalArgumentException("invalid digit") }
+                DIGITS.indexOf(b[0]).also { require(it >= 0) { "invalid digit" } }
             }
         if (digitB - digitA > 1) {
             return DIGITS[((digitA + digitB) / 2.0).roundToInt()].toString()
@@ -96,36 +94,36 @@ object FractionalIndex {
 
     private fun integerLength(head: Char): Int {
         val i = INT_DIGITS.indexOf(head)
-        if (i < 0) throw IllegalArgumentException("invalid order key head: $head")
+        require(i >= 0) { "invalid order key head: $head" }
         val half = INT_DIGITS.length / 2
         return if (i < half) half - i + 1 else i - half + 2
     }
 
     private fun integerPart(key: String): String {
-        if (key.isEmpty()) throw IllegalArgumentException("invalid order key: $key")
+        require(key.isNotEmpty()) { "invalid order key: $key" }
         val length = integerLength(key[0])
-        if (length > key.length) throw IllegalArgumentException("invalid order key: $key")
+        require(length <= key.length) { "invalid order key: $key" }
         return key.substring(0, length)
     }
 
     private fun validateInteger(value: String) {
-        if (value.isEmpty() || value.length != integerLength(value[0])) {
-            throw IllegalArgumentException("invalid integer part of order key: $value")
+        require(value.isNotEmpty() && value.length == integerLength(value[0])) {
+            "invalid integer part of order key: $value"
         }
     }
 
     private fun validateOrderKey(key: String) {
-        if (key == smallestInteger) throw IllegalArgumentException("invalid order key: $key")
+        require(key != smallestInteger) { "invalid order key: $key" }
         val head = integerPart(key)
         validateInteger(head)
         for (ch in head.drop(1)) {
-            if (DIGITS.indexOf(ch) < 0) throw IllegalArgumentException("invalid digit")
+            require(DIGITS.indexOf(ch) >= 0) { "invalid digit" }
         }
         val fraction = key.substring(head.length)
         for (ch in fraction) {
-            if (DIGITS.indexOf(ch) < 0) throw IllegalArgumentException("invalid digit")
+            require(DIGITS.indexOf(ch) >= 0) { "invalid digit" }
         }
-        if (fraction.lastOrNull() == zero) throw IllegalArgumentException("invalid order key: $key")
+        require(fraction.lastOrNull() != zero) { "invalid order key: $key" }
     }
 
     private fun incrementInteger(value: String): String? {
@@ -134,7 +132,7 @@ object FractionalIndex {
         var trailing = ""
         for (i in value.length - 1 downTo 1) {
             val index = DIGITS.indexOf(value[i])
-            if (index < 0) throw IllegalArgumentException("invalid digit")
+            require(index >= 0) { "invalid digit" }
             val next = index + 1
             if (next == DIGITS.length) {
                 trailing = zero + trailing
@@ -161,7 +159,7 @@ object FractionalIndex {
         var trailing = ""
         for (i in value.length - 1 downTo 1) {
             val index = DIGITS.indexOf(value[i])
-            if (index < 0) throw IllegalArgumentException("invalid digit")
+            require(index >= 0) { "invalid digit" }
             val next = index - 1
             if (next == -1) {
                 trailing = last + trailing

@@ -20,6 +20,7 @@ internal const val TRUSTED_PROXIES_PROPERTY = "axcira.feedback.trustedProxies"
 internal const val TRUSTED_PROXIES_ENV = "FEEDBACK_TRUSTED_PROXIES"
 
 private const val CLIENT_KEY_MAX = 128
+private const val MAX_TCP_PORT = 65535
 
 internal fun configuredWebhookUrl(): String? = resolveWebhookUrl(System.getProperty(WEBHOOK_PROPERTY), System.getenv(WEBHOOK_ENV))
 
@@ -57,8 +58,8 @@ internal fun normalizeWebhook(raw: String?): String? {
     val scheme = uri.scheme?.lowercase()
     if (scheme != "http" && scheme != "https") return null
     if (uri.host.isNullOrBlank()) return null
-    // -1 means the URL omitted the port. An explicit port outside 1..65535 is disabled.
-    if (uri.port != -1 && uri.port !in 1..65535) return null
+    // -1 means the URL omitted the port. An explicit port outside 1..MAX_TCP_PORT is disabled.
+    if (uri.port != -1 && uri.port !in 1..MAX_TCP_PORT) return null
     return trimmed
 }
 

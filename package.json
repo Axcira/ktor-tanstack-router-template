@@ -27,6 +27,7 @@
     "backend:test": "cd backend && ./gradlew test",
     "backend:check": "cd backend && ./gradlew check",
     "backend:format": "cd backend && ./gradlew ktlintFormat",
+    "backend:lint": "cd backend && ./gradlew detektMain detektTest detektCodegen",
     "generate:openapi": "cd backend && ./gradlew generateOpenApiJson",
     "generate:client": "cd backend && ./gradlew generateClient",
     "orval:watch": "bun run --cwd frontend orval:watch",

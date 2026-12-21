@@ -97,7 +97,7 @@ class ArticleService(
                     row[title],
                     row[Articles.description],
                     row[Articles.body],
-                    tagsByArticle[row[Articles.id].value] ?: emptyList(),
+                    tagsByArticle[row[Articles.id].value].orEmpty(),
                 )
             }
         }

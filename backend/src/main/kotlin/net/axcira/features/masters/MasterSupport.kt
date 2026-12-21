@@ -102,7 +102,7 @@ fun parseMasterListQuery(parameters: Parameters): ParsedQuery {
             parsed
         }
     val isActive =
-        when (val raw = parameters["isActive"]) {
+        when (parameters["isActive"]) {
             null -> null
             "true" -> true
             "false" -> false

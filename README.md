@@ -160,8 +160,9 @@ bun run frontend:lint       # Biome lint
 bun run backend:dev         # Ktor dev server (port 8080)
 bun run backend:build       # Gradle build
 bun run backend:test        # Gradle test
-bun run backend:check       # Gradle check (test + ktlintCheck)
+bun run backend:check       # Gradle check (test + ktlintCheck + detekt)
 bun run backend:format      # ktlintFormat
+bun run backend:lint        # detekt (main + test + codegen)
 
 # Code generation
 bun run generate:openapi    # Generate OpenAPI spec

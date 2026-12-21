@@ -46,7 +46,7 @@ suspend fun Application.initialize() {
                 log.warn("No ADMIN_PASSWORD environment variable set. Using 'password' as default in development mode.")
                 "password"
             } else {
-                throw IllegalStateException("No ADMIN_PASSWORD environment variable set.")
+                error("No ADMIN_PASSWORD environment variable set.")
             }
         }
     }

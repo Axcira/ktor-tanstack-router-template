@@ -1,6 +1,8 @@
 package net.axcira.features.feedback
 
 import io.ktor.client.HttpClient
+import io.ktor.http.HttpStatusCode
+import io.ktor.http.isSuccess
 import kotlinx.coroutines.CancellationException
 import kotlinx.serialization.json.Json
 import org.slf4j.LoggerFactory
@@ -52,22 +54,29 @@ class FeedbackService {
             }
         val payload = buildDiscordPayload(metadata, Instant.now())
 
-        val statusCode =
-            try {
-                postDiscordWebhook(http, webhook, payload, normalized)
-            } catch (e: CancellationException) {
-                throw e
-            } catch (e: Exception) {
-                // Exception messages from the HTTP client include the request URL.
-                log.warn("Feedback delivery failed ({})", e.javaClass.simpleName)
-                return FeedbackSubmitResult.UpstreamFailed
-            }
-        if (statusCode !in 200..299) {
+        val statusCode = postDiscordOrNull(webhook, payload, normalized) ?: return FeedbackSubmitResult.UpstreamFailed
+        if (!HttpStatusCode.fromValue(statusCode).isSuccess()) {
             log.warn("Feedback delivery failed with HTTP {}", statusCode)
             return FeedbackSubmitResult.UpstreamFailed
         }
         return FeedbackSubmitResult.Accepted
     }
+
+    @Suppress("TooGenericExceptionCaught") // Discord HTTP failures vary; any non-cancel error is upstream failure.
+    private suspend fun postDiscordOrNull(
+        webhook: String,
+        payload: DiscordWebhookPayload,
+        images: List<NormalizedImage>,
+    ): Int? =
+        try {
+            postDiscordWebhook(http, webhook, payload, images)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // Exception messages from the HTTP client include the request URL.
+            log.warn("Feedback delivery failed ({})", e.javaClass.simpleName)
+            null
+        }
 
     private fun parseMetadata(
         metadataJsonText: String?,

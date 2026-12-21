@@ -156,6 +156,15 @@ class FeedbackPayloadTest {
     }
 
     @Test
+    fun `png prefixes shorter than 8 bytes are rejected`() {
+        for (size in 4..7) {
+            val truncated = PNG.copyOf(size)
+            assertNull(imageKind(truncated, "image/png"))
+            assertNull(imageKind(truncated, null))
+        }
+    }
+
+    @Test
     fun `rate limiter blocks inside the window and allows another address`() {
         var now = 1_000_000L
         val limiter = FeedbackRateLimiter(limit = { 2 }, windowMillis = 60_000, now = { now })
