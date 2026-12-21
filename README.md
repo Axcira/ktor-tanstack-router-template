@@ -54,7 +54,7 @@
 - **Scalar included**: OpenAPIドキュメントツール "Scalar" が組み込まれています。
 - **Vertical Slice Architecture**: 機能拡張・削除がしやすく、結合しづらいディレクトリ構成を採用しています。
 - **Type-safe API Client**: Orvalを用いた、TanStack Queryサポートの型安全なAPIクライアント生成に対応しています。
-- **Auto-reload**: 自動リロードによって、バックエンド・フロントエンドの変更を即座に反映します。
+- **Hot Reload (Frontend)**: Vite の HMR によって、フロントエンドの変更を即座に反映します。
 
 # Getting Started
 
@@ -108,8 +108,7 @@ podman compose up postgres
 
 **バックエンドの起動**
 依存関係の解決はこのタイミングで行われます。
-`.class` ファイルが変更された際に、自動で再読み込みします。
-⚠️ Java の仕様上、一部の変更は自動で適用されなかったり、オブジェクトが破棄される場合があります。
+バックエンドのコードを変更した場合は再起動してください。
 
 ```bash
 bun run backend:dev
@@ -124,24 +123,11 @@ bun run frontend:dev
 # or: cd frontend && bun run dev
 ```
 
-開発を本格的に進める場合は、以下の2つのプロセスも立ちあげてください。
-(Compound 実行構成に含まれています。)
-
-**自動コンパイル**
-バックエンドのソースコードをリアルタイムで監視し、変更された場合にコンパイルします。
-OpenAPI 仕様も自動生成されます。
+**OpenAPI 仕様とクライアントライブラリの再生成**
+バックエンドの API（ルーティングやリクエスト・レスポンス型）を変更した場合は、次を実行して OpenAPI 仕様と TypeScript クライアントを再生成してください。
 
 ```bash
-bun run generate:openapi -t -i
-# or: cd backend && ./gradlew generateOpenApiJson -t -i
-```
-
-**Orval監視とクライアントライブラリの自動生成**
-OrvalがOpenAPI 仕様を監視し、変更された場合にクライアントライブラリを自動生成します。
-
-```bash
-bun run orval:watch
-# or: cd frontend && bun run orval:watch
+bun run generate:client
 ```
 
 環境変数の一覧とデフォルトはルートの [`.env.example`](.env.example) を参照してください（アプリは `.env` を自動読込しません。シェルやオーケストレータ経由で注入してください）。
@@ -171,7 +157,7 @@ bun run frontend:format     # Biome format
 bun run frontend:lint       # Biome lint
 
 # Backend
-bun run backend:dev         # Ktor dev server (port 8080, auto-reload)
+bun run backend:dev         # Ktor dev server (port 8080)
 bun run backend:build       # Gradle build
 bun run backend:test        # Gradle test
 bun run backend:check       # Gradle check (test + ktlintCheck)

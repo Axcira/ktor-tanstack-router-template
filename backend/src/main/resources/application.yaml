@@ -1,8 +1,6 @@
 ktor:
   deployment:
     port: 8080
-    watch:
-      - classes
   application:
     modules:
       # Main Plugins

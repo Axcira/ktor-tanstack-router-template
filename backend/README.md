@@ -7,7 +7,7 @@ Ktor + Exposed API for this monorepo (JDK 25 toolchain).
 From the repository root:
 
 ```bash
-bun run backend:dev       # ./gradlew run (auto-reload)
+bun run backend:dev       # ./gradlew run
 bun run backend:test      # requires Docker/Podman (Testcontainers)
 bun run backend:check
 bun run generate:openapi
