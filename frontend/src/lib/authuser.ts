@@ -35,9 +35,7 @@ export function readAuthUser(search: string): number | undefined {
 }
 
 export type AccountIndexSelection =
-  | { kind: "absent" }
-  | { kind: "valid"; index: number }
-  | { kind: "invalid" };
+  { kind: "absent" } | { kind: "valid"; index: number } | { kind: "invalid" };
 
 /** Absent means use the default account. Invalid must not be treated as absent. */
 export function accountIndexSelection(search: string): AccountIndexSelection {

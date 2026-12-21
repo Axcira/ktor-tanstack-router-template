@@ -7,7 +7,7 @@
   ],
   "devDependencies": {
     "concurrently": "10.1.0",
-    "lefthook": "2.3.2",
+    "lefthook": "2.3.3",
     "@types/node": "26.6.12"
   },
   "scripts": {
