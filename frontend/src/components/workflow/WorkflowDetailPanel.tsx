@@ -173,12 +173,14 @@ export function WorkflowDetailPanel({
   if (mode === "dialog") {
     return (
       <Dialog open={open} onOpenChange={onOpenChange}>
-        <DialogContent className="sm:max-w-lg">
+        <DialogContent className="flex max-h-[85dvh] flex-col sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>{step.title}</DialogTitle>
             <DialogDescription>{step.summary}</DialogDescription>
           </DialogHeader>
-          <DetailBody step={step} />
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <DetailBody step={step} />
+          </div>
           <DialogFooter>
             <DetailNav step={step} onSelectStep={onSelectStep} />
           </DialogFooter>

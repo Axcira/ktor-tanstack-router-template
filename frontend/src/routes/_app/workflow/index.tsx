@@ -78,6 +78,7 @@ function WorkflowPage() {
           <WorkflowDiagram
             workflow={orderFulfillmentWorkflow}
             orientation={orientation}
+            className="rounded-md"
           />
         </CardContent>
       </Card>

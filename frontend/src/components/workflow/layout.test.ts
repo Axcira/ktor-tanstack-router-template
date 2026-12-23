@@ -764,4 +764,97 @@ describe("layoutWorkflow", () => {
       layout.stepsById.up3?.col ?? 0,
     );
   });
+
+  it("places a second up branch of the same step on an outer lane", () => {
+    const layout = layoutWorkflow(
+      defineWorkflow({
+        id: "two-up",
+        steps: [
+          step("a", {
+            branches: [
+              { direction: "up", steps: [step("u1")] },
+              { direction: "up", steps: [step("u2")] },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(layout.stepsById.u1).toMatchObject({ row: -1, col: 0 });
+    expect(layout.stepsById.u2).toMatchObject({ row: -2, col: 0 });
+  });
+
+  it("places three non-empty branches of the same step without overlapping", () => {
+    const layout = layoutWorkflow(
+      defineWorkflow({
+        id: "three-branches",
+        steps: [
+          step("a", {
+            branches: [
+              { steps: [step("first")] },
+              { steps: [step("second")] },
+              { steps: [step("third")] },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(layout.stepsById.first).toMatchObject({ row: -1, col: 0 });
+    expect(layout.stepsById.second).toMatchObject({ row: 1, col: 0 });
+    expect(layout.stepsById.third).toMatchObject({ row: -2, col: 0 });
+    const positions = ["a", "first", "second", "third"].map((id) => {
+      const placed = layout.stepsById[id];
+      return `${placed?.row}:${placed?.col}`;
+    });
+    expect(new Set(positions).size).toBe(positions.length);
+  });
+
+  it("reserves sibling branch cells before placing nested descendants", () => {
+    const layout = layoutWorkflow(
+      defineWorkflow({
+        id: "nested-reserve",
+        steps: [
+          step("a", {
+            branches: [
+              {
+                direction: "up",
+                steps: [
+                  step("b", {
+                    branches: [
+                      {
+                        direction: "up",
+                        steps: [
+                          step("d"),
+                          step("e", {
+                            branches: [
+                              {
+                                direction: "down",
+                                steps: [step("f")],
+                              },
+                            ],
+                          }),
+                        ],
+                      },
+                    ],
+                  }),
+                  step("c"),
+                ],
+              },
+            ],
+          }),
+        ],
+      }),
+    );
+
+    expect(layout.stepsById.b).toMatchObject({ row: -1, col: 0 });
+    expect(layout.stepsById.c).toMatchObject({ row: -1, col: 1 });
+    expect(layout.stepsById.d).toMatchObject({ row: -2, col: 0 });
+    expect(layout.stepsById.e).toMatchObject({ row: -2, col: 1 });
+    expect(layout.stepsById.f).toBeDefined();
+    expect(layout.stepsById.f?.row).not.toBe(0);
+    expect(`${layout.stepsById.c?.row}:${layout.stepsById.c?.col}`).not.toBe(
+      `${layout.stepsById.f?.row}:${layout.stepsById.f?.col}`,
+    );
+  });
 });

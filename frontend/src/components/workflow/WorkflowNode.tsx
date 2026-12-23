@@ -20,6 +20,7 @@ export function WorkflowNode({ data, selected }: NodeProps<WorkflowFlowNode>) {
       onKeyDown={(event) => {
         if (event.key !== "Enter" && event.key !== " ") return;
         event.preventDefault();
+        event.stopPropagation();
         data.onActivate?.();
       }}
       className={cn(

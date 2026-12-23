@@ -437,23 +437,11 @@ function chooseBranchDirection(
   return preferred;
 }
 
-function occupyBranchCells(
-  occupied: Set<string>,
-  row: number,
-  startCol: number,
-  length: number,
-): void {
-  for (let i = 0; i < length; i++) {
-    occupied.add(cellKey(row, startCol + i));
-  }
-}
-
 function directBranchesFitAdjacent(
   step: WorkflowStep,
   col: number,
   occupied: Set<string>,
 ): boolean {
-  const simulated = new Set(occupied);
   const branches = step.branches ?? [];
   for (let branchIndex = 0; branchIndex < branches.length; branchIndex++) {
     const branch = branches[branchIndex];
@@ -463,11 +451,10 @@ function directBranchesFitAdjacent(
       branchIndex,
       0,
       col,
-      simulated,
+      occupied,
     );
     const row = direction === "up" ? -1 : 1;
-    if (!branchFits(simulated, row, col, branch.steps.length)) return false;
-    occupyBranchCells(simulated, row, col, branch.steps.length);
+    if (!branchFits(occupied, row, col, branch.steps.length)) return false;
   }
   return true;
 }
@@ -497,6 +484,7 @@ function layoutBranches(
       branch.steps.length,
     );
     let prevId = parent.id;
+    const placedSteps: PlacedStep[] = [];
     branch.steps.forEach((step, stepIndex) => {
       const displayId = step.displayId ?? `${parent.displayId}-${branchSeq}`;
       branchSeq += 1;
@@ -512,8 +500,11 @@ function layoutBranches(
         prevId,
       );
       prevId = placedStep.id;
-      layoutBranches(placedStep, occupied, placed, ordered);
+      placedSteps.push(placedStep);
     });
+    for (const placedStep of placedSteps) {
+      layoutBranches(placedStep, occupied, placed, ordered);
+    }
   });
 }
 

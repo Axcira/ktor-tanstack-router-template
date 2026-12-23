@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeAll, describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
 import { renderWithRouter } from "@/test/render";
 import { defineWorkflow } from "./types";
 import { WorkflowDiagram } from "./WorkflowDiagram";
@@ -167,6 +167,20 @@ describe("WorkflowDiagram", () => {
     auto.focus();
     fireEvent.keyDown(auto, { key: " " });
     expect(await screen.findByText("React 要素の詳細")).toBeInTheDocument();
+  });
+
+  it("calls onNodeSelect once when Enter is pressed on a node", async () => {
+    const onNodeSelect = vi.fn();
+    await renderWithRouter(
+      <WorkflowDiagram workflow={workflow} onNodeSelect={onNodeSelect} />,
+    );
+
+    const start = await screen.findByTestId("workflow-node-1");
+    start.focus();
+    fireEvent.keyDown(start, { key: "Enter" });
+    expect(await screen.findByText(/プレーンテキストの詳細です/)).toBeVisible();
+    expect(onNodeSelect).toHaveBeenCalledTimes(1);
+    expect(onNodeSelect).toHaveBeenCalledWith("start");
   });
 
   it("keeps the selection ring in sync with detail panel navigation", async () => {
