@@ -36,6 +36,7 @@ import { Route as AppShowcaseFormRouteImport } from './routes/_app/showcase/form
 import { Route as AppShowcaseModalsRouteImport } from './routes/_app/showcase/modals'
 import { Route as AppShowcaseTableRouteImport } from './routes/_app/showcase/table'
 import { Route as AppShowcaseUploadRouteImport } from './routes/_app/showcase/upload'
+import { Route as AppWorkflowIndexRouteImport } from './routes/_app/workflow/index'
 import { Route as AppArticlesArticleIdIndexRouteImport } from './routes/_app/articles/$articleId.index'
 import { Route as AppArticlesArticleIdEditRouteImport } from './routes/_app/articles/$articleId.edit'
 import { Route as AppPermissionsRolesIndexRouteImport } from './routes/_app/permissions/roles/index'
@@ -179,6 +180,11 @@ const AppShowcaseUploadRoute = AppShowcaseUploadRouteImport.update({
   path: '/showcase/upload',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWorkflowIndexRoute = AppWorkflowIndexRouteImport.update({
+  id: '/workflow/',
+  path: '/workflow/',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppArticlesArticleIdIndexRoute =
   AppArticlesArticleIdIndexRouteImport.update({
     id: '/$articleId/',
@@ -255,6 +261,7 @@ export interface FileRoutesByFullPath {
   '/articles/': typeof AppArticlesIndexRoute
   '/masters/': typeof AppMastersIndexRoute
   '/showcase/': typeof AppShowcaseIndexRoute
+  '/workflow/': typeof AppWorkflowIndexRoute
   '/articles/$articleId/edit': typeof AppArticlesArticleIdEditRoute
   '/permissions/roles/create': typeof AppPermissionsRolesCreateRoute
   '/permissions/users/create': typeof AppPermissionsUsersCreateRoute
@@ -287,6 +294,7 @@ export interface FileRoutesByTo {
   '/articles': typeof AppArticlesIndexRoute
   '/masters': typeof AppMastersIndexRoute
   '/showcase': typeof AppShowcaseIndexRoute
+  '/workflow': typeof AppWorkflowIndexRoute
   '/articles/$articleId/edit': typeof AppArticlesArticleIdEditRoute
   '/permissions/roles/create': typeof AppPermissionsRolesCreateRoute
   '/permissions/users/create': typeof AppPermissionsUsersCreateRoute
@@ -325,6 +333,7 @@ export interface FileRoutesById {
   '/_app/articles/': typeof AppArticlesIndexRoute
   '/_app/masters/': typeof AppMastersIndexRoute
   '/_app/showcase/': typeof AppShowcaseIndexRoute
+  '/_app/workflow/': typeof AppWorkflowIndexRoute
   '/_app/articles/$articleId/edit': typeof AppArticlesArticleIdEditRoute
   '/_app/permissions/roles/create': typeof AppPermissionsRolesCreateRoute
   '/_app/permissions/users/create': typeof AppPermissionsUsersCreateRoute
@@ -363,6 +372,7 @@ export interface FileRouteTypes {
     | '/articles/'
     | '/masters/'
     | '/showcase/'
+    | '/workflow/'
     | '/articles/$articleId/edit'
     | '/permissions/roles/create'
     | '/permissions/users/create'
@@ -395,6 +405,7 @@ export interface FileRouteTypes {
     | '/articles'
     | '/masters'
     | '/showcase'
+    | '/workflow'
     | '/articles/$articleId/edit'
     | '/permissions/roles/create'
     | '/permissions/users/create'
@@ -432,6 +443,7 @@ export interface FileRouteTypes {
     | '/_app/articles/'
     | '/_app/masters/'
     | '/_app/showcase/'
+    | '/_app/workflow/'
     | '/_app/articles/$articleId/edit'
     | '/_app/permissions/roles/create'
     | '/_app/permissions/users/create'
@@ -639,6 +651,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppShowcaseUploadRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/workflow/': {
+      id: '/_app/workflow/'
+      path: '/workflow'
+      fullPath: '/workflow/'
+      preLoaderRoute: typeof AppWorkflowIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/articles/$articleId/': {
       id: '/_app/articles/$articleId/'
       path: '/$articleId'
@@ -783,6 +802,7 @@ interface AppRouteChildren {
   AppShowcaseTableRoute: typeof AppShowcaseTableRoute
   AppShowcaseUploadRoute: typeof AppShowcaseUploadRoute
   AppShowcaseIndexRoute: typeof AppShowcaseIndexRoute
+  AppWorkflowIndexRoute: typeof AppWorkflowIndexRoute
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -804,6 +824,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppShowcaseTableRoute: AppShowcaseTableRoute,
   AppShowcaseUploadRoute: AppShowcaseUploadRoute,
   AppShowcaseIndexRoute: AppShowcaseIndexRoute,
+  AppWorkflowIndexRoute: AppWorkflowIndexRoute,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)

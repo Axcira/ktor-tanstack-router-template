@@ -1,0 +1,49 @@
+.workflow-diagram .react-flow {
+  --xy-background-color: var(--surface-container-low, var(--background));
+  --xy-background-pattern-color: var(--muted-foreground);
+  --xy-edge-stroke: var(--outline);
+  --xy-edge-stroke-selected: var(--primary);
+  --xy-connectionline-stroke: var(--outline);
+  --xy-edge-label-background-color: var(--card);
+  --xy-edge-label-color: var(--foreground);
+  --xy-node-background-color: transparent;
+  --xy-node-border: none;
+  --xy-node-color: var(--foreground);
+  --xy-node-boxshadow-hover: none;
+  --xy-node-boxshadow-selected: none;
+  --xy-handle-background-color: transparent;
+  --xy-handle-border-color: transparent;
+  --xy-controls-button-background-color: var(--card);
+  --xy-controls-button-background-color-hover: var(--muted);
+  --xy-controls-button-color: var(--foreground);
+  --xy-controls-button-border-color: var(--border);
+  --xy-attribution-background-color: color-mix(
+    in srgb,
+    var(--background) 70%,
+    transparent
+  );
+  background-color: var(--surface-container-low, var(--background));
+}
+
+.workflow-diagram .react-flow__node {
+  padding: 0;
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  width: auto;
+}
+
+.workflow-diagram .react-flow__handle {
+  width: 8px;
+  height: 8px;
+  min-width: 8px;
+  min-height: 8px;
+  border: none;
+  background: transparent;
+  opacity: 0;
+}
+
+.workflow-diagram .react-flow__attribution {
+  background: var(--xy-attribution-background-color);
+  color: var(--muted-foreground);
+}

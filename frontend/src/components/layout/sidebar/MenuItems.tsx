@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Palette,
   Settings2,
+  Workflow,
 } from "lucide-react";
 import type * as React from "react";
 import type { Permission } from "@/api/generated/schemas";
@@ -23,6 +24,11 @@ const menuItems: MenuItem[] = [
     text: "Dashboard",
     icon: <LayoutDashboard />,
     to: "/dashboard",
+  },
+  {
+    text: "Workflow",
+    icon: <Workflow />,
+    to: "/workflow",
   },
   {
     text: "Articles",
